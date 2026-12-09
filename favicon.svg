@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="ribbon" x1="5" y1="32" x2="59" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#916CF4"/>
+      <stop offset="1" stop-color="#78A9EF"/>
+    </linearGradient>
+    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M16 0H0V16" fill="none" stroke="#283047" stroke-opacity=".55"/>
+    </pattern>
+  </defs>
+  <rect width="64" height="64" rx="11" fill="#111424"/>
+  <rect width="64" height="64" rx="11" fill="url(#grid)"/>
+  <path d="M32 32
+    C25.8 24.5 22.4 22 17.5 22 S7.5 26 7.5 32 12.5 42 17.5 42
+    S25.8 39.5 32 32 41.6 22 46.5 22 56.5 26 56.5 32 51.5 42 46.5 42
+    S38.2 39.5 32 32Z"
+    fill="none" stroke="url(#ribbon)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
