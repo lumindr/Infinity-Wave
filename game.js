@@ -93,6 +93,31 @@
       lines: [[[29, 28], [37, 31]], [[34, 49], [43, 46]], [[64, 40], [73, 37]]],
     },
   ];
+  const NORMAL_ICON_COUNT = SKINS.length;
+  const COLLECTOR_ICON_INDEX = NORMAL_ICON_COUNT;
+  SKINS.push({
+    facets: [[[18, 18], [44, 26], [30, 29]], [[18, 52], [44, 44], [30, 41]],
+      [[45, 30], [53, 26], [60, 35], [53, 44], [45, 40], [50, 35]]],
+    lines: [[[31, 25], [36, 32], [43, 35], [36, 38], [31, 45]],
+      [[42, 28], [50, 23], [76, 35], [50, 47], [42, 42]], [[62, 31], [69, 35], [62, 39]],
+      [[24, 23], [29, 26]], [[24, 47], [29, 44]], [[79, 35], [85, 35]]],
+  });
+  const ACHIEVEMENTS = [
+    { id: 'first-flight', name: 'First Flight', metric: 'distance', target: 100, coins: 10 },
+    { id: 'beginner', name: 'Beginner', metric: 'distance', target: 500, coins: 25 },
+    { id: 'challenger', name: 'Challenger', metric: 'distance', target: 1000, coins: 50 },
+    { id: 'wave-master', name: 'Wave Master', metric: 'distance', target: 2500, coins: 100 },
+    { id: 'expert', name: 'Expert', metric: 'distance', target: 5000, coins: 250 },
+    { id: 'beyond-infinity', name: 'Beyond Infinity', metric: 'distance', target: 10000, coins: 500 },
+    { id: 'legendary', name: 'Legendary', metric: 'distance', target: 25000, coins: 1000 },
+    { id: 'impossible', name: 'Impossible', metric: 'distance', target: 50000, coins: 2500 },
+    { id: 'first-death', name: 'First Death', metric: 'deaths', target: 1, coins: 5 },
+    { id: 'never-give-up', name: 'Never Give Up', metric: 'deaths', target: 100, coins: 50 },
+    { id: 'determination', name: 'Determination', metric: 'deaths', target: 500, coins: 100 },
+    { id: 'immortal-spirit', name: 'Immortal Spirit', metric: 'deaths', target: 1000, coins: 200 },
+    { id: 'speed-demon', name: 'Speed Demon', metric: 'speed', target: 500, coins: 150 },
+    { id: 'collector', name: 'Collector', metric: 'icons', target: NORMAL_ICON_COUNT, icon: COLLECTOR_ICON_INDEX },
+  ];
   let waveIconBodyPath = null;
   const skinPathCache = [];
   const LEGACY_ICON_COLORS = [
@@ -164,6 +189,8 @@
     decorations: true,
     noclip: false,
     bestDistance: 0,
+    achievementStats: { distance: 0, deaths: 0, speed: 0 },
+    achievements: {},
   };
   const normalizeInputKey = (key, code = '') => {
     const value = String(key ?? '').toLowerCase();
@@ -191,11 +218,26 @@
       if (!restored.ownedTrails.includes(restored.trailStyle)) restored.trailStyle = defaults.trailStyle;
       if (!FRAME_LIMITS.includes(Number(restored.fpsLimit))) restored.fpsLimit = defaults.fpsLimit;
       restored.fpsLimit = Number(restored.fpsLimit);
+      const count = value => Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0;
+      restored.achievementStats = Object.fromEntries(['distance', 'deaths', 'speed']
+        .map(key => [key, count(saved.achievementStats?.[key])]));
+      restored.achievements = Object.fromEntries(ACHIEVEMENTS.map(item => {
+        const state = saved.achievements?.[item.id];
+        const progress = Math.min(item.target, count(state?.progress));
+        const claimed = state?.claimed === true;
+        return [item.id, { progress, unlocked: claimed || state?.unlocked === true || progress >= item.target, claimed }];
+      }));
+      if (restored.achievements.collector.claimed && !restored.ownedIcons.includes(COLLECTOR_ICON_INDEX)) {
+        restored.ownedIcons.push(COLLECTOR_ICON_INDEX);
+      }
       return restored;
     } catch { return structuredClone(defaults); }
   };
   let save = readSave();
-  const persist = () => localStorage.setItem(STORE, JSON.stringify(save));
+  const persist = () => {
+    localStorage.setItem(STORE, JSON.stringify(save));
+    achievementsDirty = false;
+  };
   const app = document.querySelector('#app');
   let settingsTab = 'keys';
   let currentView = 'home';
@@ -205,6 +247,11 @@
   let keyBindingListener = null;
   let backgroundGeometryCache = null;
   const backdropTiles = new Map();
+  const achievementToastQueue = [];
+  const claimingAchievements = new Set();
+  let activeAchievementToast = null;
+  let achievementToastTimer = null;
+  let achievementsDirty = false;
   const consumedShortcuts = new Set();
   const obstaclePool = [];
   const effectPool = [];
@@ -265,6 +312,184 @@
     </svg>`;
   }
 
+  function trophyMarkup(className = '') {
+    return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0V3Zm0 2H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5M12 14v5m-5 2h10m-8-2h6"/></svg>`;
+  }
+
+  function syncAchievements(notify = false) {
+    save.achievementStats.distance = Math.max(save.achievementStats.distance, Math.floor(Number(save.bestDistance) || 0));
+    const normalIcons = save.ownedIcons.filter(index => index < NORMAL_ICON_COUNT).length;
+    const unlocked = [];
+    for (const item of ACHIEVEMENTS) {
+      const state = save.achievements[item.id] || (save.achievements[item.id] = { progress: 0, unlocked: false, claimed: false });
+      const value = item.metric === 'icons' ? normalIcons : save.achievementStats[item.metric];
+      const progress = Math.min(item.target, Math.max(state.progress, value));
+      if (state.progress !== progress) {
+        state.progress = progress;
+        achievementsDirty = true;
+      }
+      if (!state.unlocked && progress >= item.target) {
+        state.unlocked = true;
+        unlocked.push(item.id);
+        achievementsDirty = true;
+        if (notify) achievementToastQueue.push(item);
+      }
+    }
+    if (notify) showNextAchievementToast();
+    return unlocked;
+  }
+
+  function showNextAchievementToast() {
+    if (activeAchievementToast || !achievementToastQueue.length) return;
+    const item = achievementToastQueue.shift();
+    const element = document.createElement('aside');
+    element.className = 'achievement-toast';
+    element.setAttribute('role', 'status');
+    element.setAttribute('aria-live', 'polite');
+    element.innerHTML = `${trophyMarkup()}<div><small>ACHIEVEMENT UNLOCKED</small><strong>${item.name}</strong></div>`;
+    document.body.append(element);
+    activeAchievementToast = { id: item.id, element };
+    achievementToastTimer = setTimeout(() => {
+      element.remove();
+      activeAchievementToast = null;
+      achievementToastTimer = null;
+      showNextAchievementToast();
+    }, 3000);
+  }
+
+  function cancelRunAchievementToasts(ids) {
+    for (let i = achievementToastQueue.length - 1; i >= 0; i--) {
+      if (ids.includes(achievementToastQueue[i].id)) achievementToastQueue.splice(i, 1);
+    }
+    if (activeAchievementToast && ids.includes(activeAchievementToast.id)) {
+      clearTimeout(achievementToastTimer);
+      activeAchievementToast.element.remove();
+      activeAchievementToast = null;
+      achievementToastTimer = null;
+      showNextAchievementToast();
+    }
+  }
+
+  function captureRunAchievements() {
+    if (!game || game.noclip || game.noclipUsed) return;
+    const distance = Math.floor(game.distance / 10);
+    const speedDistance = game.speedTier === 4 && game.achievementSpeedStart !== null
+      ? Math.floor((game.distance - game.achievementSpeedStart) / 10) : 0;
+    if (distance === game.achievementDistanceMarker && speedDistance === game.achievementSpeedMarker) return;
+    game.achievementDistanceMarker = distance;
+    game.achievementSpeedMarker = speedDistance;
+    save.achievementStats.distance = Math.max(save.achievementStats.distance, distance);
+    save.achievementStats.speed = Math.max(save.achievementStats.speed, speedDistance);
+    const unlocked = syncAchievements(true);
+    game.achievementUnlocks.push(...unlocked);
+    if (achievementsDirty && (unlocked.length || game.worldTime - game.achievementSavedAt >= 1)) {
+      persist();
+      game.achievementSavedAt = game.worldTime;
+    }
+  }
+
+  function invalidateRunAchievements() {
+    if (!game?.achievementBaseline) return;
+    save.achievementStats = structuredClone(game.achievementBaseline.stats);
+    save.achievements = structuredClone(game.achievementBaseline.states);
+    cancelRunAchievementToasts(game.achievementUnlocks);
+    game.achievementUnlocks.length = 0;
+    game.achievementSpeedStart = null;
+    achievementsDirty = true;
+  }
+
+  function achievementCondition(item) {
+    if (item.metric === 'distance') return `${item.target.toLocaleString()}m 달성`;
+    if (item.metric === 'deaths') return item.target === 1 ? '첫 사망' : `누적 ${item.target.toLocaleString()}번 사망`;
+    return item.metric === 'speed' ? '4배속 상태로 연속 500m 이동' : `모든 일반 아이콘 ${NORMAL_ICON_COUNT}종 수집`;
+  }
+
+  function achievementIcon(item) {
+    if (item.metric === 'icons') return iconMarkup(COLLECTOR_ICON_INDEX);
+    const paths = item.metric === 'deaths'
+      ? '<path d="m4 4 16 16M20 4 4 20M8 4h8M8 20h8"/>'
+      : item.metric === 'speed' ? '<path d="m3 5 6 7-6 7m6-14 6 7-6 7m6-14 6 7-6 7"/>'
+      : '<path d="m3 15 6-6 5 5 7-9m-6 0h6v6"/>';
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  }
+
+  function achievementAction(item) {
+    const state = save.achievements[item.id];
+    if (state.claimed) return '<span class="achievement-claimed">✓ CLAIMED</span>';
+    if (state.unlocked) return `<button class="arcade-button achievement-claim" data-action="claim-achievement" data-achievement="${item.id}">CLAIM</button>`;
+    return '<span class="achievement-locked">진행 중</span>';
+  }
+
+  function achievementCard(item) {
+    const state = save.achievements[item.id];
+    const unit = item.metric === 'distance' || item.metric === 'speed' ? 'm' : item.metric === 'deaths' ? '회' : '종';
+    return `<article class="achievement-card ${state.unlocked ? 'unlocked' : ''}" data-achievement-card="${item.id}">
+      <div class="achievement-icon">${achievementIcon(item)}</div>
+      <div class="achievement-info"><h2>${state.unlocked ? '<span class="achievement-check" aria-label="달성">✓</span>' : ''}${item.name}</h2>
+        <p>${achievementCondition(item)}</p>
+        <div class="achievement-progress"><progress value="${state.progress}" max="${item.target}" aria-label="${item.name} 진행도"></progress><span>${state.progress.toLocaleString()} / ${item.target.toLocaleString()}${unit}</span></div>
+      </div>
+      <div class="achievement-reward"><span>${item.coins ? `${coinIconMarkup()}${item.coins.toLocaleString()} 코인` : '한정 ICON #18'}</span><div class="achievement-action">${achievementAction(item)}</div></div>
+    </article>`;
+  }
+
+  function showAchievements() {
+    cancelKeyBinding();
+    stopGame();
+    currentView = 'achievements';
+    syncAchievements();
+    if (achievementsDirty) persist();
+    const completed = ACHIEVEMENTS.filter(item => save.achievements[item.id].unlocked).length;
+    shell(`<section class="page achievements-page">
+      <button class="arcade-button back-button" data-action="home" aria-label="뒤로 가기">←</button>
+      <h1 class="screen-title">ACHIEVEMENTS</h1>
+      <div class="achievement-overview"><span>${trophyMarkup()}<strong>${completed} / ${ACHIEVEMENTS.length}</strong> 달성</span><span>${Math.round(completed / ACHIEVEMENTS.length * 100)}%</span>
+        <progress value="${completed}" max="${ACHIEVEMENTS.length}" aria-label="전체 업적 달성 진행도"></progress></div>
+      <div class="achievement-balance" aria-label="보유 코인">${coinIconMarkup()}<strong id="achievement-coins">${save.coins.toLocaleString()}</strong></div>
+      <div class="achievement-list" tabindex="0" aria-label="업적 목록">${ACHIEVEMENTS.map(achievementCard).join('')}</div>
+      <p class="achievement-feedback" id="achievement-feedback" role="status"></p>
+    </section>`);
+  }
+
+  async function claimAchievement(id) {
+    const item = ACHIEVEMENTS.find(candidate => candidate.id === id);
+    if (!item || claimingAchievements.has(id)) return;
+    claimingAchievements.add(id);
+    const button = app.querySelector(`[data-achievement="${id}"]`);
+    if (button) button.disabled = true;
+    try {
+      const claim = () => {
+        // Reload inside the lock so another tab's claim cannot be paid again.
+        save = readSave();
+        syncAchievements();
+        const state = save.achievements[id];
+        if (!state.unlocked || state.claimed) return;
+        const previous = structuredClone(save);
+        state.claimed = true;
+        if (item.coins) save.coins += item.coins;
+        else if (!save.ownedIcons.includes(item.icon)) save.ownedIcons.push(item.icon);
+        try { persist(); }
+        catch (error) { save = previous; throw error; }
+      };
+      if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+        await navigator.locks.request(`${STORE}-achievement-claim`, claim);
+      } else claim();
+      if (currentView === 'achievements') {
+        const card = app.querySelector(`[data-achievement-card="${id}"]`);
+        if (card) card.querySelector('.achievement-action').innerHTML = achievementAction(item);
+        app.querySelector('#achievement-coins').textContent = save.coins.toLocaleString();
+        app.querySelector('#achievement-feedback').textContent = save.achievements[id].claimed
+          ? (item.coins ? `${item.coins.toLocaleString()} 코인을 받았습니다.` : '한정 ICON #18을 받았습니다. SKIN에서 장착할 수 있습니다.') : '';
+      }
+    } catch {
+      const feedback = app.querySelector('#achievement-feedback');
+      if (feedback) feedback.textContent = '저장하지 못했습니다. 보상을 다시 수령해 주세요.';
+      if (button?.isConnected) button.disabled = false;
+    } finally {
+      claimingAchievements.delete(id);
+    }
+  }
+
   function particleField() {
     return `<div class="particle-field" aria-hidden="true">${Array.from({ length: 28 }, () => `<i class="menu-particle" style="--x:${Math.random() * 100}%;--y:${Math.random() * 100}%;--size:${1 + Math.random() * 2}px;--duration:${8 + Math.random() * 15}s;--delay:-${Math.random() * 18}s"></i>`).join('')}</div>`;
   }
@@ -320,7 +545,7 @@
         <div class="home-start-hint">PRESS SPACE TO START</div>
       </section>
       <p class="home-tagline">HOW FAR CAN YOU GO?</p>
-      <nav class="home-footer">${button(`<span class="footer-icon skin-footer-icon">${iconMarkup(save.icon)}</span><span>SKIN</span>`, 'icons', 'footer-button skin-footer-button')}${button('<svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14 5l2.4-.2.9 2.2 2 1.3-.6 2.4.6 2.4-2 1.3-.9 2.2L14 16.4 12 18l-2-1.6-2.4.2-.9-2.2-2-1.3.6-2.4-.6-2.4 2-1.3.9-2.2L10 5z"/><circle cx="12" cy="10.8" r="3.1"/></svg><span>SETTINGS</span>', 'settings', 'footer-button')}</nav>
+      <nav class="home-footer">${button(`<span class="footer-icon skin-footer-icon">${iconMarkup(save.icon)}</span><span>SKIN</span>`, 'icons', 'footer-button skin-footer-button')}${button(`${trophyMarkup('footer-icon')}<span>ACHIEVEMENTS</span>`, 'achievements', 'footer-button achievement-footer-button')}${button('<svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14 5l2.4-.2.9 2.2 2 1.3-.6 2.4.6 2.4-2 1.3-.9 2.2L14 16.4 12 18l-2-1.6-2.4.2-.9-2.2-2-1.3.6-2.4-.6-2.4 2-1.3.9-2.2L10 5z"/><circle cx="12" cy="10.8" r="3.1"/></svg><span>SETTINGS</span>', 'settings', 'footer-button')}</nav>
       <button class="arcade-button home-fullscreen-toggle" type="button" data-action="toggle-fullscreen"></button>
     </section>`);
     syncFullscreenButton();
@@ -453,11 +678,12 @@
       } else {
         const cards = SKINS.map((_, index) => {
           const owned = save.ownedIcons.includes(index), selected = save.icon === index, price = iconPrice(index);
+          const limited = index === COLLECTOR_ICON_INDEX;
           const number = iconNumber(index);
-          return `<button class="shop-card shop-card-icon ${selected ? 'selected' : ''} ${owned ? '' : 'locked'}" data-shop-icon="${index}" aria-label="ICON ${number} ${owned ? '소유' : `${price} 코인`}" aria-pressed="${selected}">
+          return `<button class="shop-card shop-card-icon ${selected ? 'selected' : ''} ${owned ? '' : 'locked'}" data-shop-icon="${index}" aria-label="ICON ${number} ${owned ? '소유' : limited ? 'Collector 업적 보상' : `${price} 코인`}" aria-pressed="${selected}">
             <span class="icon-selection-check" aria-hidden="true">✓</span>
             ${iconMarkup(index)}<strong>#${number}</strong>
-            ${owned ? '<span class="shop-owned">OWNED</span>' : `<span class="shop-price">${lockMarkup}${price} ${coinIconMarkup()}</span>`}
+            ${owned ? '<span class="shop-owned">OWNED</span>' : limited ? '<span class="shop-price">COLLECTOR</span>' : `<span class="shop-price">${lockMarkup}${price} ${coinIconMarkup()}</span>`}
           </button>`;
         }).join('');
         picker.innerHTML = `<div class="custom-item-grid" aria-label="구매 및 장착 아이템">${cards}</div>`;
@@ -492,6 +718,10 @@
           return;
         }
         if (!save.ownedIcons.includes(index)) {
+          if (index === COLLECTOR_ICON_INDEX) {
+            setText(feedback, 'Collector 업적 보상을 수령하면 장착할 수 있습니다.');
+            return;
+          }
           if (!purchase(iconPrice(index))) {
             setText(feedback, '코인이 부족합니다.');
             return;
@@ -505,6 +735,7 @@
         }
         const previous = save.icon;
         save.icon = index;
+        syncAchievements(true);
         persist();
         updateSelection(iconButton, previous, 'data-shop-icon');
         updatePreview();
@@ -1122,6 +1353,12 @@
     stopGame(); currentView = 'game'; const hue = randomHue(); setHue(hue);
     game = { paused: false, ended: false, y: 250, previousY: 250, angle: 0, distance: 0, previousDistance: 0, speedTier: 1, speedMultiplier: SPEED_PORTAL_RATES[1], mini: false, gravityInverted: false, wallSlide: null, noclip: save.noclip, noclipUsed: save.noclip, obstacles: [], cameraY: 250, cameraZoom: 1, cameraAt: null, worldTime: 0, trailCapacity: TRAIL_INITIAL_CAPACITY, trailDistances: new Float64Array(TRAIL_INITIAL_CAPACITY), trailYs: new Float64Array(TRAIL_INITIAL_CAPACITY), trailStart: 0, trailCount: 0, effects: [], backgroundGeometry: createBackgroundGeometry(), held: false, physicsHeld: false, inputChanges: [], simulationTime: null, pointerHeld: false, heldKeys: new Set(), clickTimes: [], clickCount: 0, maxCps: 0, accumulator: 0, lastFrameAt: null, lastRenderAt: null, fps: 0, fpsFrames: 0, fpsSampleAt: null, renderCostMs: 0, maxRenderCostMs: 0, physicsCostMs: 0, physicsSamples: 0, overBudgetFrames: 0, newRecord: false, runCoins: 0, coinMilestone: 0, hexPattern: null, ui: null };
     initializeWorld();
+    game.achievementBaseline = { stats: structuredClone(save.achievementStats), states: structuredClone(save.achievements) };
+    game.achievementUnlocks = [];
+    game.achievementSpeedStart = null;
+    game.achievementDistanceMarker = -1;
+    game.achievementSpeedMarker = -1;
+    game.achievementSavedAt = 0;
     appendTrailPoint(game.distance, game.y);
     game.visualAngle = 0; game.visualAngleFrom = 0; game.visualAngleTarget = 0; game.visualAngleElapsed = 0;
     game.displayedDistance = -1; game.displayedBest = null; game.displayedNoclip = null; game.cpsDisplayText = '';
@@ -2028,6 +2265,7 @@
   }
 
   function applyPortal(portal, centerY) {
+    captureRunAchievements();
     const wasMini = game.mini, wasInverted = game.gravityInverted, previousTier = game.speedTier;
     switch (portal.type) {
       case 'mini': game.mini = true; break;
@@ -2040,6 +2278,10 @@
         break;
     }
     portal.applied = true;
+    if (previousTier !== game.speedTier) {
+      game.achievementSpeedStart = game.speedTier === 4 ? game.distance : null;
+      game.achievementSpeedMarker = -1;
+    }
     if (wasMini !== game.mini || wasInverted !== game.gravityInverted || previousTier !== game.speedTier) {
       emitPortalBurst(portal.x, centerY, portalColor(portal));
     }
@@ -2080,6 +2322,7 @@
     }
     const alive = advanceWaveTime(dt, scale);
     game.worldTime += dt;
+    captureRunAchievements();
     updateVisualEffects(dt);
     const reachedCoinMilestone = Math.floor(game.distance / 1000);
     if (reachedCoinMilestone > game.coinMilestone) {
@@ -2309,10 +2552,15 @@
   function endGame() {
     if (!game || game.ended) return;
     const endedGame = game;
+    captureRunAchievements();
     endedGame.ended = true;
     endedGame.restartAvailableAt = performance.now() + DEATH_RESTART_DELAY_MS;
     if (endedGame.heldKeys.has(' ')) consumedShortcuts.add(' ');
     endedGame.newRecord = recordBest();
+    if (!endedGame.noclip && !endedGame.noclipUsed) {
+      save.achievementStats.deaths++;
+      syncAchievements(true);
+    }
     persist();
     playSfx(endedGame.newRecord ? 'record' : 'death');
     renderOverlay();
@@ -2374,10 +2622,13 @@
     }
     game.paused = true;
     cancelAnimationFrame(game.rafId);
+    if (achievementsDirty) persist();
     renderOverlay();
   }
   function stopGame(){
     if(!game)return;
+    captureRunAchievements();
+    if (achievementsDirty) persist();
     cancelResumeCountdown();
     clearTimeout(game.restartUnlockTimer);
     recordBest(); cancelAnimationFrame(game.rafId); game.resizeObserver?.disconnect(); window.removeEventListener('resize',game.resize);
@@ -2434,6 +2685,8 @@
     const target=event.target.closest('[data-action]');if(!target)return;const action=target.dataset.action;
     if(action==='home')showHome();
     if(action==='icons')showIcons();
+    if(action==='achievements')showAchievements();
+    if(action==='claim-achievement')void claimAchievement(target.dataset.achievement);
     if(action==='settings')showSettings();
     if (action === 'toggle-fullscreen') {
       const result = document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.();
@@ -2445,7 +2698,7 @@
       save.noclip=!save.noclip;
       if(game){
         game.noclip=save.noclip;
-        if(game.noclip&&!game.noclipUsed){game.noclipUsed=true;save.coins=Math.max(0,save.coins-game.runCoins);game.runCoins=0;}
+        if(game.noclip&&!game.noclipUsed){invalidateRunAchievements();game.noclipUsed=true;save.coins=Math.max(0,save.coins-game.runCoins);game.runCoins=0;}
         if(game.ui?.noclipDot){game.ui.noclipDot.dataset.active=game.noclip?'true':'false';game.ui.noclipDot.setAttribute('aria-label',game.noclip?'노클립 활성화':'노클립 비활성화');game.displayedNoclip=game.noclip;}
       }
       else if(currentView==='home'){
@@ -2468,5 +2721,9 @@
     if(action==='pause-toggle')pauseGame();
     if(action==='toggle-decorations'){save.decorations=!save.decorations;persist();showSettings();}
   });
+  window.addEventListener('pagehide', () => { if (achievementsDirty) persist(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && achievementsDirty) persist(); });
+  syncAchievements();
+  persist();
   showHome();
 })();
