@@ -2,7 +2,8 @@
 
 웨이브를 조종해 가시와 톱날을 피하고, 얼마나 멀리 갈 수 있는지 도전하는 무한 진행형 웹 아케이드 게임입니다.
 
-**게임 링크** [https://lumindr.github.io/Infinity-Wave/](https://lumindr.github.io/Infinity-Wave/)
+> 🎮 **[브라우저에서 바로 플레이하기](https://lumindr.github.io/Infinity-Wave/)**\
+> 설치 없이 PC와 모바일에서 즐길 수 있습니다.
 
 ## 게임 방법
 
