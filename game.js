@@ -8,6 +8,11 @@
   const BASE_WAVE_VELOCITY = 170.5;
   const SPEED_PORTAL_TIERS = [1, 2, 3, 4];
   const SPEED_PORTAL_RATES = { 1: 1.000, 2: 1.243, 3: 1.502, 4: 1.849 };
+  const GAME_MODES = {
+    normal: { recordKey: 'bestDistance', mini: false, speedTier: 1 },
+    hard: { recordKey: 'hardBestDistance', mini: true, speedTier: 4 },
+  };
+  const HARD_PASSAGE_SCALE = 1.2;
   const SPEED_PORTAL_WEIGHTS = [50, 30, 13, 7];
   const SPEED_PORTAL_COLORS = { 1: '#4A9BFF', 2: '#65E887', 3: '#F36BD9', 4: '#FF535D' };
   const PORTAL_HEIGHT_RATIO = .40;
@@ -180,6 +185,8 @@
     ownedTrails: ['snow'],
     trailStyle: 'snow',
     controls: { riseKeys: ['w', 'arrowup'] },
+    restartDelay: true,
+    resumeCountdown: true,
     musicVolume: 35,
     sfxVolume: 65,
     fpsLimit: 60,
@@ -189,6 +196,7 @@
     decorations: true,
     noclip: false,
     bestDistance: 0,
+    hardBestDistance: 0,
     achievementStats: { distance: 0, deaths: 0, speed: 0 },
     achievements: {},
   };
@@ -204,7 +212,8 @@
       const oldControls = saved.controls || {};
       const savedKeys = Array.isArray(oldControls.riseKeys) ? oldControls.riseKeys : [oldControls.rise ?? 'w', oldControls.up ?? 'arrowup'];
       const riseKeys = [...new Set(savedKeys.map(key => normalizeInputKey(key)).filter(key => key && key !== 'tab'))];
-      const restored = { ...structuredClone(defaults), ...saved, controls: { riseKeys }, decorations: saved.decorations !== false };
+      const restored = { ...structuredClone(defaults), ...saved, controls: { riseKeys }, decorations: saved.decorations !== false,
+        restartDelay: saved.restartDelay !== false, resumeCountdown: saved.resumeCountdown !== false };
       restored.coins = Math.max(0, Math.floor(Number(restored.coins) || 0));
       restored.ownedIcons = [...new Set([...defaults.ownedIcons, ...(Array.isArray(saved.ownedIcons) ? saved.ownedIcons : [])])].filter(index => Number.isInteger(index) && index >= 0 && index < SKINS.length);
       restored.icon = Number.isInteger(restored.icon) && restored.icon >= 0 && restored.icon < SKINS.length && restored.ownedIcons.includes(restored.icon) ? restored.icon : 0;
@@ -219,6 +228,7 @@
       if (!FRAME_LIMITS.includes(Number(restored.fpsLimit))) restored.fpsLimit = defaults.fpsLimit;
       restored.fpsLimit = Number(restored.fpsLimit);
       const count = value => Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0;
+      restored.hardBestDistance = count(saved.hardBestDistance);
       restored.achievementStats = Object.fromEntries(['distance', 'deaths', 'speed']
         .map(key => [key, count(saved.achievementStats?.[key])]));
       restored.achievements = Object.fromEntries(ACHIEVEMENTS.map(item => {
@@ -241,6 +251,7 @@
   const app = document.querySelector('#app');
   let settingsTab = 'keys';
   let currentView = 'home';
+  let selectedGameMode = 'normal';
   let game = null;
   let menuHue = 205;
   let audioContext = null;
@@ -317,7 +328,7 @@
   }
 
   function syncAchievements(notify = false) {
-    save.achievementStats.distance = Math.max(save.achievementStats.distance, Math.floor(Number(save.bestDistance) || 0));
+    save.achievementStats.distance = Math.max(save.achievementStats.distance, Math.floor(Number(save.bestDistance) || 0), save.hardBestDistance);
     const normalIcons = save.ownedIcons.filter(index => index < NORMAL_ICON_COUNT).length;
     const unlocked = [];
     for (const item of ACHIEVEMENTS) {
@@ -505,10 +516,13 @@
 
   function animateBestCounter(element, target) {
     if (!element) return;
+    const animation = {};
+    element.bestCounterAnimation = animation;
     const value = Math.max(0, Math.floor(Number(target) || 0));
     if (!value || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { element.textContent = String(value); return; }
     const started = performance.now(), duration = 900;
     const tick = now => {
+      if (element.bestCounterAnimation !== animation) return;
       if (typeof element.isConnected === 'boolean' && !element.isConnected) return;
       const progress = Math.min(1, (now - started) / duration), eased = 1 - (1 - progress) ** 3;
       element.textContent = String(Math.floor(value * eased));
@@ -529,6 +543,21 @@
     toggle.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${corners}"/></svg>`;
   }
 
+  function bestForMode(mode) {
+    return save[GAME_MODES[mode].recordKey];
+  }
+
+  function selectGameMode(mode) {
+    if (currentView !== 'home' || !Object.hasOwn(GAME_MODES, mode)) return;
+    selectedGameMode = mode;
+    for (const button of app.querySelectorAll('[data-game-mode]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.gameMode === mode));
+    }
+    app.querySelector('#home-mode-detail').textContent = mode === 'hard'
+      ? '미니 웨이브 · 4배속 고정' : 'ENDLESS';
+    animateBestCounter(app.querySelector('#home-best-value'), bestForMode(mode));
+  }
+
   function showHome() {
     cancelKeyBinding();
     stopGame(); currentView = 'home'; menuHue = randomHue(); setHue(menuHue);
@@ -536,8 +565,12 @@
       <h1 class="game-title" aria-label="Infinity Wave"><span class="logo-mark" aria-hidden="true">∞</span><span class="logo-copy"><span>INFINITY</span><strong>WAVE</strong></span></h1>
       <div class="home-coin-balance" aria-label="보유 코인 ${save.coins}개">${coinIconMarkup()}<span>${save.coins}</span></div>
       <section class="home-play-panel" aria-label="무한 모드">
-        <div class="mode-label">ENDLESS</div>
-        <div class="home-best"><span>HIGHSCORE</span><strong><span id="home-best-value">${save.bestDistance}</span><small>m</small></strong></div>
+        <div class="home-mode-selector" role="group" aria-label="게임 모드 선택">
+          <button class="home-mode-button" data-action="select-game-mode" data-game-mode="normal" aria-pressed="${selectedGameMode === 'normal'}">일반 모드</button>
+          <button class="home-mode-button" data-action="select-game-mode" data-game-mode="hard" aria-pressed="${selectedGameMode === 'hard'}">하드 모드</button>
+        </div>
+        <div class="home-mode-detail" id="home-mode-detail">${selectedGameMode === 'hard' ? '미니 웨이브 · 4배속 고정' : 'ENDLESS'}</div>
+        <div class="home-best"><span>HIGHSCORE</span><strong><span id="home-best-value">${bestForMode(selectedGameMode)}</span><small>m</small></strong></div>
         <div class="home-action-row">
           ${button('<span class="start-glyph">▶</span> START', 'infinite', 'start-button')}
           <div class="home-noclip-panel"><strong>NOCLIP</strong><button class="noclip-toggle ${save.noclip ? 'active' : ''}" data-action="toggle-noclip" aria-pressed="${save.noclip}"><span class="noclip-knob"></span><span>${save.noclip ? 'ON' : 'OFF'}</span></button></div>
@@ -549,7 +582,7 @@
       <button class="arcade-button home-fullscreen-toggle" type="button" data-action="toggle-fullscreen"></button>
     </section>`);
     syncFullscreenButton();
-    animateBestCounter(app.querySelector('#home-best-value'), save.bestDistance);
+    animateBestCounter(app.querySelector('#home-best-value'), bestForMode(selectedGameMode));
   }
 
   function showIcons(initialCategory = 'ICON', initialTarget = 'main') {
@@ -799,6 +832,10 @@
     const tabs = [['keys', '조작'], ['sound', '소리'], ['display', '화면']];
     let content = '';
     if (settingsTab === 'keys') content = `<div class="setting-row controls-heading"><div><label>상승 조작키</label><small>등록한 키를 누르고 있는 동안 상승합니다.</small></div>${button('＋ 키 추가', 'add-control', 'add-control-button')}</div><div class="control-key-list">${save.controls.riseKeys.length ? save.controls.riseKeys.map((key, index) => `<div class="control-key-row"><button class="key-bind" data-bind-index="${index}">${esc(keyLabel(key))}　변경</button><button class="remove-control" data-remove-control="${index}" aria-label="${esc(keyLabel(key))} 키 삭제">×</button></div>`).join('') : '<p class="empty-controls">등록된 조작키가 없습니다.</p>'}</div>`;
+    if (settingsTab === 'keys') content += [
+      ['restartDelay', 'toggle-restart-delay', 'Restart Delay', '사망 후 1초 동안 재시작 대기'],
+      ['resumeCountdown', 'toggle-resume-countdown', 'Resume Countdown', '재개 전 3 → 2 → 1 카운트다운'],
+    ].map(([key, action, label, description]) => `<div class="setting-row"><div><label>${label}</label><small>${description}</small></div><button class="setting-toggle ${save[key] ? 'on' : ''}" data-action="${action}" aria-label="${label}" aria-pressed="${save[key]}">${save[key] ? 'ON' : 'OFF'}</button></div>`).join('');
     if (settingsTab === 'sound') content = `<div class="setting-row"><div><label>배경음악 음량</label></div><div class="range-control"><input type="range" min="0" max="100" value="${save.musicVolume}" data-setting="musicVolume"><output>${save.musicVolume}%</output></div></div><div class="setting-row"><div><label>효과음 음량</label></div><div class="range-control"><input type="range" min="0" max="100" value="${save.sfxVolume}" data-setting="sfxVolume"><output>${save.sfxVolume}%</output></div></div>`;
     if (settingsTab === 'display') content = `<div class="setting-row"><div><label>프레임 제한</label></div><select data-setting="fpsLimit">${FRAME_LIMITS.map(limit => `<option value="${limit}" ${save.fpsLimit === limit ? 'selected' : ''}>${limit ? `${limit} FPS` : '제한 없음'}</option>`).join('')}</select></div><div class="setting-row"><div><label>FPS 표시</label></div><input type="checkbox" data-setting="showFps" ${save.showFps ? 'checked' : ''}></div><div class="setting-row"><div><label>CPS 표시</label><small>현재 / 누적 / 최대</small></div><button class="setting-toggle ${save.showCps ? 'on' : ''}" data-action="toggle-cps">${save.showCps ? '켜짐' : '꺼짐'}</button></div><div class="setting-row"><div><label>히트박스 표시</label><small>플레이어와 장애물 충돌 영역</small></div><button class="setting-toggle ${save.showHitbox ? 'on' : ''}" data-action="toggle-hitbox">${save.showHitbox ? '켜짐' : '꺼짐'}</button></div><div class="setting-row"><div><label>장식 효과</label><small>배경·궤적·파티클 시각 효과</small></div><button class="setting-toggle ${save.decorations ? 'on' : ''}" data-action="toggle-decorations">${save.decorations ? '켜짐' : '꺼짐'}</button></div>`;
     shell(`<section class="page settings-page"><button class="arcade-button back-button" data-action="home" aria-label="뒤로 가기">←</button><h1 class="screen-title">SETTINGS</h1><div class="settings-layout"><nav class="settings-tabs">${tabs.map(([id, label]) => `<button class="settings-tab ${settingsTab === id ? 'active' : ''}" data-tab="${id}">${label}</button>`).join('')}</nav><section class="settings-panel"><h2>${tabs.find(([id]) => id === settingsTab)[1]}</h2>${content}<div class="settings-reset">${button('설정 초기화', 'reset-settings')}<small>기록과 스킨은 유지됩니다.</small></div></section></div></section>`);
@@ -841,16 +878,24 @@
     game.obstacleRandom = worldRandom(seed ^ 0xbd154bea);
     game.portalChoices = [];
     game.portals = [];
-    game.portalStateAtStart = { mini: false, speedTier: 1 };
-    game.plannedSpeedTier = 1;
-    game.nextPortalX = between(game.portalRandom, 1700, 2450);
+    game.portalStateAtStart = { mini: game.mini, speedTier: game.speedTier };
+    game.plannedSpeedTier = game.speedTier;
+    const hard = game.mode === 'hard';
+    game.nextPortalX = hard ? between(game.portalRandom, 760, 1100) : between(game.portalRandom, 1700, 2450);
     game.nextPortalExit = null;
     game.terrainStyle = 'open';
-    game.terrainNodes = [passageNode(-20000, 108, 392, 'open'), passageNode(0, 108, 392, 'open')];
+    const hardHalfGap = 56 * HARD_PASSAGE_SCALE;
+    game.terrainNodes = hard
+      ? [passageNode(-20000, 250 - hardHalfGap, 250 + hardHalfGap, 'hard-click'), passageNode(0, 250 - hardHalfGap, 250 + hardHalfGap, 'hard-click')]
+      : [passageNode(-20000, 108, 392, 'open'), passageNode(0, 108, 392, 'open')];
     game.routeSegments = [{ x0: -20000, x1: 0, y0: 250, y1: 250 }];
     game.routeY = 250;
     game.routeDirection = game.terrainRandom() < .5 ? -1 : 1;
-    game.nextPatternX = 570;
+    if (hard) {
+      game.hardSectionsUntilRest = between(game.terrainRandom, 3, 5);
+      game.hardRestSpans = [];
+    }
+    game.nextPatternX = hard ? 96 : 570;
     game.nextPatternIndex = 0;
     game.obstacleBalance = 2;
   }
@@ -890,7 +935,8 @@
     const slope = mode.mini ? 2 : 1;
     const length = end - start;
     const segments = Math.ceil(length / Math.max(8, 2 * amplitude / slope));
-    const firstY = game.routeY, direction = game.routeDirection;
+    const firstY = game.routeY;
+    let direction = game.routeDirection;
     for (let i = 0; i < segments; i++) {
       const x0 = start + length * i / segments, x1 = start + length * (i + 1) / segments;
       const y0 = game.routeY, y1 = firstY + (targetY - firstY) * (i + 1) / segments;
@@ -899,7 +945,9 @@
       if (turnX > x0 + 1e-8) game.routeSegments.push({ x0, x1: turnX, y0, y1: turnY });
       if (x1 > turnX + 1e-8) game.routeSegments.push({ x0: turnX, x1, y0: turnY, y1 });
       game.routeY = y1;
+      if (game.mode === 'hard') direction = -direction;
     }
+    if (game.mode === 'hard') game.routeDirection = direction;
   }
   function passageTail() {
     return game.terrainNodes[game.terrainNodes.length - 1];
@@ -912,16 +960,19 @@
     const target = (guideTop + guideBottom) / 2;
     const endY = Math.max(startY - distance, Math.min(startY + distance, target));
     const clearance = Math.min(startY - previous.top, previous.bottom - startY, endY - guideTop, guideBottom - endY);
+    const amplitude = game.mode === 'hard'
+      ? Math.max(8, Math.min(style === 'hard-rest' ? 70 : 32, clearance - 26))
+      : Math.max(4, clearance - 54);
     let head = previous.x;
     // Split guide spans at mode portals so the route always uses the actual input angle.
     for (const portal of game.portals) {
       if (portal.x <= head + 1e-8) continue;
       if (portal.x >= end) break;
       addGuideSpan(head, portal.x, startY + (endY - startY) * (portal.x - previous.x) / distance,
-        plannedModeAt(head + 1e-8), Math.max(4, clearance - 54));
+        plannedModeAt(head + 1e-8), amplitude);
       head = portal.x;
     }
-    addGuideSpan(head, end, endY, plannedModeAt(head + 1e-8), Math.max(4, clearance - 54));
+    addGuideSpan(head, end, endY, plannedModeAt(head + 1e-8), amplitude);
   }
 
   function holdPassage(distance, style, guideTop, guideBottom) {
@@ -945,7 +996,53 @@
     const top = Math.max(18, Math.min(WORLD.height - gap - 18, Math.round(center - gap / 2)));
     moveWalls(top, top + gap, budget, style);
   }
+  function makeHardTerrainSection(budget) {
+    const random = game.terrainRandom;
+    if (game.hardSectionsUntilRest === 0) {
+      const start = passageTail().x;
+      const end = start + Math.min(budget, between(random, 160, 230));
+      const gap = Math.max(passageTail().gap, 116 * HARD_PASSAGE_SCALE);
+      game.terrainStyle = 'hard-rest';
+      moveOpening(passageTail().center, gap, end - start, 'hard-rest');
+      holdPassage(end - passageTail().x, 'hard-rest');
+      game.hardRestSpans.push({ start, end });
+      game.hardSectionsUntilRest = between(random, 3, 5);
+      return;
+    }
+    game.hardSectionsUntilRest--;
+    const styles = ['hard-zigzag', 'hard-chicane', 'hard-rise', 'hard-fall', 'hard-pinch'];
+    const choices = styles.filter(style => style !== game.terrainStyle);
+    const style = game.terrainStyle !== 'hard-click' && random() < .06
+      ? 'hard-click' : choices[between(random, 0, choices.length - 1)];
+    game.terrainStyle = style;
+    const end = passageTail().x + Math.min(budget, between(random, 180, 330));
+    let direction = random() < .5 ? -1 : 1;
+    while (passageTail().x < end - 1e-7) {
+      const previous = passageTail();
+      const length = Math.min(end - previous.x, style === 'hard-click' ? between(random, 54, 82) : between(random, 44, 78));
+      let gap = between(random, 100, 116), center = previous.center;
+      if (style === 'hard-click') {
+        gap = between(random, 94, 104);
+        center += between(random, -5, 5);
+      } else if (style === 'hard-pinch') {
+        gap = direction > 0 ? between(random, 90, 98) : between(random, 110, 120);
+        center += direction * between(random, 8, 16);
+      } else if (style === 'hard-rise' || style === 'hard-fall') {
+        const slope = style === 'hard-rise' ? -1 : 1;
+        center += slope * between(random, 18, 32);
+        if (center < 115 || center > 385) center = 250;
+      } else {
+        center = 250 + direction * between(random, 18, style === 'hard-chicane' ? 42 : 32);
+      }
+      moveOpening(center, gap * HARD_PASSAGE_SCALE, length, style);
+      // Keep precision sections short; dedicated recovery spans separate groups.
+      holdPassage(end > passageTail().x ? Math.min(end - passageTail().x, length - (passageTail().x - previous.x)) : 0, style);
+      direction = -direction;
+    }
+  }
+
   function makeTerrainSection(budget) {
+    if (game.mode === 'hard') { makeHardTerrainSection(budget); return; }
     const random = game.terrainRandom, start = passageTail().x;
     const level = difficultyAtX(start);
     const previousIndex = TERRAIN_STYLES.indexOf(game.terrainStyle);
@@ -1055,8 +1152,9 @@
         const x = passageTail().x;
         const portal = game.portals.find(item => item.x + item.after > x + 1e-5);
         const clearFrom = portal ? portal.x - portal.before : Infinity;
-        const budget = clearFrom - x - 260;
-        if (budget >= 450) {
+        const hard = game.mode === 'hard';
+        const budget = clearFrom - x - (hard ? 44 : 260);
+        if (budget >= (hard ? 110 : 450)) {
           makeTerrainSection(budget);
           continue;
         }
@@ -1065,6 +1163,9 @@
       }
     }
     const retainFrom = game.distance - Math.max(3600, viewWidth / 2 + 380);
+    if (game.mode === 'hard') {
+      while (game.hardRestSpans.length && game.hardRestSpans[0].end < retainFrom) game.hardRestSpans.shift();
+    }
     while (nodes.length > 14 && nodes[3].x < retainFrom) nodes.shift();
     while (game.routeSegments.length > 5 && game.routeSegments[1].x1 < retainFrom) game.routeSegments.shift();
   }
@@ -1164,10 +1265,12 @@
       for (const size of [1, .86]) {
         let points, y = null, radius = null;
         if (type === 'spike') {
-          points = spikePoints(x, side, Math.max(31, base * size));
+          points = spikePoints(x, side, Math.max(game.mode === 'hard' ? 18 : 31, base * size));
           if (!points) continue;
         } else {
-          radius = Math.max(24, Math.min(39, base * (type === 'saw' ? .79 : .68) * size));
+          radius = game.mode === 'hard'
+            ? Math.max(12, Math.min(23, base * (type === 'saw' ? .79 : .68) * size))
+            : Math.max(24, Math.min(39, base * (type === 'saw' ? .79 : .68) * size));
           y = floatingObstacleY(x, side, radius, inset * size);
           if (y === null) continue;
           if (type === 'saw') {
@@ -1180,6 +1283,7 @@
           }
         }
         const bounds = obstacleBounds(points);
+        if (game.mode === 'hard' && game.hardRestSpans.some(span => bounds.right + 4 >= span.start && bounds.left - 4 <= span.end)) continue;
         if (nearby && bounds.right + 4 >= nearby.x - nearby.before && bounds.left - 4 <= nearby.x + nearby.after) continue;
         if (overlapsHazard(points, bounds, cluster) || overlapsHazard(points, bounds, game.obstacles) ||
             !routeClears(points, bounds)) continue;
@@ -1189,7 +1293,67 @@
     return null;
   }
 
+  function hardHazardPosition(x) {
+    const segments = game.routeSegments;
+    const reach = 18;
+    let low = 0, high = segments.length - 1;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (segments[middle].x1 < x - reach) low = middle + 1;
+      else high = middle;
+    }
+    const passage = terrainAt(x), route = routeAt(x);
+    let chosen = x, score = Math.max(route - passage.top, passage.bottom - route);
+    for (let i = low; i < segments.length && segments[i].x1 <= x + reach; i++) {
+      const segment = segments[i], wall = terrainAt(segment.x1);
+      const room = Math.max(segment.y1 - wall.top, wall.bottom - segment.y1) - Math.abs(segment.x1 - x) * .25;
+      if (room > score) { chosen = segment.x1; score = room; }
+    }
+    return chosen;
+  }
+
+  function makeHardObstaclePattern(startX) {
+    const random = game.obstacleRandom, obstacles = [];
+    const count = between(random, 14, 22);
+    const nearby = game.portals.find(portal => portal.x + portal.after + 46 > startX);
+    const sideRun = between(random, 1, 2);
+    let x = startX;
+    for (let i = 0; i < count; i++) {
+      if (nearby && x + 20 >= nearby.x - nearby.before) {
+        x = nearby.x + nearby.after + 46;
+        break;
+      }
+      const rest = game.hardRestSpans.find(span => x + 46 >= span.start && x - 46 <= span.end);
+      if (rest) {
+        x = rest.end + 46;
+        continue;
+      }
+      const base = between(random, 22, 32);
+      const side = Math.floor(i / sideRun) % 2 ? 'ceiling' : 'floor';
+      const special = game.obstacleBalance >= 4;
+      const type = special ? (random() < .12 ? 'shard' : 'saw') : 'spike';
+      const angle = random() * Math.PI / 4;
+      const placementX = hardHazardPosition(x);
+      const inset = between(random, 0, 5);
+      let obstacle = null;
+      for (const candidate of placementX === x ? [x] : [placementX, x]) {
+        obstacle = placeHazard(type, candidate, side, base, inset, angle, nearby, obstacles) ||
+          (special ? placeHazard('spike', candidate, side, base, 0, 0, nearby, obstacles) : null);
+        if (obstacle) break;
+      }
+      if (obstacle) {
+        obstacles.push(obstacle);
+        game.obstacleBalance = Math.min(10, game.obstacleBalance + (obstacle.type === 'spike' ? 1 : -4));
+      }
+      const rapid = terrainAt(x).style === 'hard-click';
+      x += rapid ? between(random, 16, 24) : between(random, 46, 62);
+    }
+    obstacles.sort((a, b) => a.x - b.x);
+    return { obstacles, nextX: x + between(random, 18, 32) };
+  }
+
   function makeObstaclePattern(index, startX) {
+    if (game.mode === 'hard') return makeHardObstaclePattern(startX);
     const random = game.obstacleRandom;
     const level = difficultyAtX(startX), mode = plannedModeAt(startX);
     const pressure = 1 - Math.exp(-level / 6);
@@ -1230,6 +1394,7 @@
     return { obstacles, nextX: x + (obstacles.length ? rest : 0) };
   }
   function pickPortalKind() {
+    if (game.mode === 'hard') return 'gravity-inverted';
     const choices = game.portalChoices, random = game.portalRandom;
     if (!choices.length) {
       choices.push('mini', 'gravity-inverted', 'speed', 'speed');
@@ -1256,20 +1421,21 @@
       const speedTier = type === 'speed' ? pickSpeedTier(previousTier) : previousTier;
       const beforeRate = SPEED_PORTAL_RATES[previousTier];
       const afterRate = SPEED_PORTAL_RATES[speedTier];
-      const passageHeight = Math.round(302 + Math.max(beforeRate, afterRate) * 13);
+      const hard = game.mode === 'hard';
+      const passageHeight = hard ? 124 * HARD_PASSAGE_SCALE : Math.round(302 + Math.max(beforeRate, afterRate) * 13);
       const artworkClearance = Math.ceil(portalArtwork(type, passageHeight).halfWidth) + 3;
-      const before = Math.max(130, artworkClearance, Math.ceil(BASE_WAVE_VELOCITY * beforeRate * .23));
-      const after = Math.max(160, artworkClearance, Math.ceil(BASE_WAVE_VELOCITY * afterRate * .30));
+      const before = Math.max(hard ? 60 : 130, artworkClearance, Math.ceil(BASE_WAVE_VELOCITY * beforeRate * (hard ? .17 : .23)));
+      const after = Math.max(hard ? 78 : 160, artworkClearance, Math.ceil(BASE_WAVE_VELOCITY * afterRate * (hard ? .22 : .30)));
       const portal = { x, type, applied: false, before, after, passageHeight };
       if (type === 'speed') portal.speedTier = speedTier;
       game.portals.push(portal);
       game.plannedSpeedTier = speedTier;
       if (type === 'mini' || type === 'gravity-inverted') {
         game.nextPortalExit = type === 'mini' ? 'normal' : 'gravity-normal';
-        game.nextPortalX = x + between(game.portalRandom, 1450, 2280);
+        game.nextPortalX = x + (hard ? between(game.portalRandom, 880, 1320) : between(game.portalRandom, 1450, 2280));
       } else {
         game.nextPortalExit = null;
-        game.nextPortalX = x + between(game.portalRandom, 1520, 2560);
+        game.nextPortalX = x + (hard ? between(game.portalRandom, 1100, 1650) : between(game.portalRandom, 1520, 2560));
       }
     }
   }
@@ -1349,13 +1515,16 @@
     game.effects.length = write;
   }
 
-  function startGame() {
+  function startGame(mode = game?.mode ?? selectedGameMode) {
+    if (!Object.hasOwn(GAME_MODES, mode)) mode = 'normal';
     stopGame(); currentView = 'game'; const hue = randomHue(); setHue(hue);
-    game = { paused: false, ended: false, y: 250, previousY: 250, angle: 0, distance: 0, previousDistance: 0, speedTier: 1, speedMultiplier: SPEED_PORTAL_RATES[1], mini: false, gravityInverted: false, wallSlide: null, noclip: save.noclip, noclipUsed: save.noclip, obstacles: [], cameraY: 250, cameraZoom: 1, cameraAt: null, worldTime: 0, trailCapacity: TRAIL_INITIAL_CAPACITY, trailDistances: new Float64Array(TRAIL_INITIAL_CAPACITY), trailYs: new Float64Array(TRAIL_INITIAL_CAPACITY), trailStart: 0, trailCount: 0, effects: [], backgroundGeometry: createBackgroundGeometry(), held: false, physicsHeld: false, inputChanges: [], simulationTime: null, pointerHeld: false, heldKeys: new Set(), clickTimes: [], clickCount: 0, maxCps: 0, accumulator: 0, lastFrameAt: null, lastRenderAt: null, fps: 0, fpsFrames: 0, fpsSampleAt: null, renderCostMs: 0, maxRenderCostMs: 0, physicsCostMs: 0, physicsSamples: 0, overBudgetFrames: 0, newRecord: false, runCoins: 0, coinMilestone: 0, hexPattern: null, ui: null };
+    selectedGameMode = mode;
+    const settings = GAME_MODES[mode], best = bestForMode(mode);
+    game = { mode, paused: false, ended: false, y: 250, previousY: 250, angle: 0, distance: 0, previousDistance: 0, speedTier: settings.speedTier, speedMultiplier: SPEED_PORTAL_RATES[settings.speedTier], mini: settings.mini, gravityInverted: false, wallSlide: null, noclip: save.noclip, noclipUsed: save.noclip, obstacles: [], cameraY: 250, cameraZoom: 1, cameraAt: null, worldTime: 0, trailCapacity: TRAIL_INITIAL_CAPACITY, trailDistances: new Float64Array(TRAIL_INITIAL_CAPACITY), trailYs: new Float64Array(TRAIL_INITIAL_CAPACITY), trailStart: 0, trailCount: 0, effects: [], backgroundGeometry: createBackgroundGeometry(), held: false, physicsHeld: false, inputChanges: [], simulationTime: null, pointerHeld: false, heldKeys: new Set(), clickTimes: [], clickCount: 0, maxCps: 0, accumulator: 0, lastFrameAt: null, lastRenderAt: null, fps: 0, fpsFrames: 0, fpsSampleAt: null, renderCostMs: 0, maxRenderCostMs: 0, physicsCostMs: 0, physicsSamples: 0, overBudgetFrames: 0, newRecord: false, runCoins: 0, coinMilestone: 0, hexPattern: null, ui: null };
     initializeWorld();
     game.achievementBaseline = { stats: structuredClone(save.achievementStats), states: structuredClone(save.achievements) };
     game.achievementUnlocks = [];
-    game.achievementSpeedStart = null;
+    game.achievementSpeedStart = settings.speedTier === 4 ? 0 : null;
     game.achievementDistanceMarker = -1;
     game.achievementSpeedMarker = -1;
     game.achievementSavedAt = 0;
@@ -1367,11 +1536,11 @@
         <button class="pause-trigger" data-action="pause-toggle" aria-label="일시정지"><span></span><span></span></button>
         <strong id="progress" class="current-distance">0<span>m</span></strong>
         <div class="right-hud">
-          <div class="highscore"><div class="highscore-heading"><small>HIGHSCORE</small><span class="noclip-status-dot" id="noclip-status-dot" data-active="${game.noclip ? 'true' : 'false'}" role="status" aria-label="${game.noclip ? '노클립 활성화' : '노클립 비활성화'}"></span></div><strong id="best">${save.bestDistance}m</strong></div>
+          <div class="highscore"><div class="highscore-heading"><small>HIGHSCORE</small><span class="noclip-status-dot" id="noclip-status-dot" data-active="${game.noclip ? 'true' : 'false'}" role="status" aria-label="${game.noclip ? '노클립 활성화' : '노클립 비활성화'}"></span></div><strong id="best">${best}m</strong></div>
           ${save.showFps ? '<div class="fps" id="fps">0 FPS</div>' : ''}${save.showCps ? '<div class="game-cps" id="cps">0/0/0 CPS</div>' : ''}
         </div>
       </header>
-      <div class="game-overlay" id="overlay" hidden><div class="confetti" id="confetti" aria-hidden="true"></div><div class="game-state-panel"><h2 id="overlay-title">PAUSE</h2><div class="overlay-scores"><div><small>SCORE</small><strong id="overlay-score">0m</strong></div><div><small>HIGHSCORE</small><strong id="overlay-best">${save.bestDistance}m</strong></div></div><div class="run-coin-reward" id="run-coin-reward" hidden>${coinIconMarkup()}<span id="run-coin-count">+0</span></div><div class="new-record" id="new-record" hidden>NEW BEST</div><div class="overlay-actions" id="overlay-actions"></div></div></div>
+      <div class="game-overlay" id="overlay" hidden><div class="confetti" id="confetti" aria-hidden="true"></div><div class="game-state-panel"><h2 id="overlay-title">PAUSE</h2><div class="overlay-scores"><div><small>SCORE</small><strong id="overlay-score">0m</strong></div><div><small>HIGHSCORE</small><strong id="overlay-best">${best}m</strong></div></div><div class="run-coin-reward" id="run-coin-reward" hidden>${coinIconMarkup()}<span id="run-coin-count">+0</span></div><div class="new-record" id="new-record" hidden>NEW BEST</div><div class="overlay-actions" id="overlay-actions"></div></div></div>
       <div class="resume-countdown" id="resume-countdown" aria-live="polite" aria-atomic="true" hidden></div>
     </div></section>`, false);
     const canvas = app.querySelector('#game-canvas'); const ctx = canvas.getContext('2d', { alpha: false });
@@ -2265,6 +2434,10 @@
   }
 
   function applyPortal(portal, centerY) {
+    if (game.mode === 'hard' && portal.type !== 'gravity-inverted' && portal.type !== 'gravity-normal') {
+      portal.applied = true;
+      return;
+    }
     captureRunAchievements();
     const wasMini = game.mini, wasInverted = game.gravityInverted, previousTier = game.speedTier;
     switch (portal.type) {
@@ -2415,7 +2588,8 @@
     if (game.ui.progress && game.displayedDistance !== displayedDistance) {
       game.ui.progress.firstChild.nodeValue = String(displayedDistance); game.displayedDistance = displayedDistance;
     }
-    const displayedBest = game.noclipUsed ? save.bestDistance : Math.max(save.bestDistance, displayedDistance);
+    const modeBest = bestForMode(game.mode);
+    const displayedBest = game.noclipUsed ? modeBest : Math.max(modeBest, displayedDistance);
     if (game.ui.best && game.displayedBest !== displayedBest) { game.ui.best.textContent = `${displayedBest}m`; game.displayedBest = displayedBest; }
     if (game.ui.noclipDot && game.displayedNoclip !== game.noclip) {
       game.ui.noclipDot.dataset.active = game.noclip ? 'true' : 'false';
@@ -2527,7 +2701,7 @@
 
   function renderOverlay(){
     if(!game)return;const overlay=app.querySelector('#overlay');if(!overlay)return;overlay.hidden=Boolean(game.resumeCountdown)||(!game.paused&&!game.ended);if(overlay.hidden)return;
-    const score=Math.floor(game.distance/10),best=game.noclipUsed?save.bestDistance:Math.max(save.bestDistance,score);
+    const score=Math.floor(game.distance/10),modeBest=bestForMode(game.mode),best=game.noclipUsed?modeBest:Math.max(modeBest,score);
     app.querySelector('#overlay-title').textContent=game.ended?'GAME OVER':'PAUSE';app.querySelector('#overlay-score').textContent=`${score}m`;app.querySelector('#overlay-best').textContent=`${best}m`;
     const coinReward = app.querySelector('#run-coin-reward');
     coinReward.hidden = !game.ended;
@@ -2545,7 +2719,14 @@
       ?`${button('⌂　HOME','home')}${button('↻　RESTART','retry','overlay-restart')}`
       :`${button('⌂　HOME','home')}${button('↻　RESTART','retry')}${button('▶　RESUME','resume','overlay-resume')}`;
   }
-  function recordBest(){if(!game||game.noclipUsed)return false;const value=Math.floor(game.distance/10);if(value<=save.bestDistance)return false;save.bestDistance=value;persist();return true;}
+  function recordBest() {
+    if (!game || game.noclipUsed) return false;
+    const value = Math.floor(game.distance / 10), key = GAME_MODES[game.mode].recordKey;
+    if (value <= save[key]) return false;
+    save[key] = value;
+    persist();
+    return true;
+  }
   function canRestartGame() {
     return game && (!game.ended || performance.now() >= game.restartAvailableAt);
   }
@@ -2554,7 +2735,7 @@
     const endedGame = game;
     captureRunAchievements();
     endedGame.ended = true;
-    endedGame.restartAvailableAt = performance.now() + DEATH_RESTART_DELAY_MS;
+    endedGame.restartAvailableAt = performance.now() + (save.restartDelay ? DEATH_RESTART_DELAY_MS : 0);
     if (endedGame.heldKeys.has(' ')) consumedShortcuts.add(' ');
     endedGame.newRecord = recordBest();
     if (!endedGame.noclip && !endedGame.noclipUsed) {
@@ -2581,8 +2762,26 @@
     countdown.element.hidden = true;
     game.resumeCountdown = null;
   }
+  function resumeGame() {
+    if (!game?.paused || game.ended) return;
+    cancelResumeCountdown();
+    game.paused = false;
+    game.lastFrameAt = null;
+    game.simulationTime = null;
+    game.lastRenderAt = null;
+    game.cameraAt = null;
+    game.accumulator = 0;
+    game.fpsFrames = 0;
+    game.fpsSampleAt = null;
+    game.rafId = requestAnimationFrame(game.frame);
+    renderOverlay();
+  }
   function startResumeCountdown() {
     if (!game?.paused || game.ended || game.resumeCountdown) return;
+    if (!save.resumeCountdown) {
+      resumeGame();
+      return;
+    }
     const activeGame = game;
     const countdown = { element: app.querySelector('#resume-countdown'), timer: null };
     game.resumeCountdown = countdown;
@@ -2599,17 +2798,7 @@
           showNumber(number - 1);
           return;
         }
-        cancelResumeCountdown();
-        game.paused = false;
-        game.lastFrameAt = null;
-        game.simulationTime = null;
-        game.lastRenderAt = null;
-        game.cameraAt = null;
-        game.accumulator = 0;
-        game.fpsFrames = 0;
-        game.fpsSampleAt = null;
-        game.rafId = requestAnimationFrame(game.frame);
-        renderOverlay();
+        resumeGame();
       }, 1000);
     }
     showNumber(3);
@@ -2684,6 +2873,7 @@
     if(event.target.closest('button'))playSfx('ui-click');
     const target=event.target.closest('[data-action]');if(!target)return;const action=target.dataset.action;
     if(action==='home')showHome();
+    if(action==='select-game-mode')selectGameMode(target.dataset.gameMode);
     if(action==='icons')showIcons();
     if(action==='achievements')showAchievements();
     if(action==='claim-achievement')void claimAchievement(target.dataset.achievement);
@@ -2694,6 +2884,8 @@
     }
     if(action==='toggle-cps'){save.showCps=!save.showCps;persist();showSettings();}
     if(action==='toggle-hitbox'){save.showHitbox=!save.showHitbox;persist();showSettings();}
+    if(action==='toggle-restart-delay'){save.restartDelay=!save.restartDelay;persist();showSettings();}
+    if(action==='toggle-resume-countdown'){save.resumeCountdown=!save.resumeCountdown;persist();showSettings();}
     if(action==='toggle-noclip'){
       save.noclip=!save.noclip;
       if(game){
@@ -2708,7 +2900,7 @@
       else showSettings();
       persist();
     }
-    if(action==='reset-settings'){save.controls=structuredClone(defaults.controls);save.musicVolume=defaults.musicVolume;save.sfxVolume=defaults.sfxVolume;save.fpsLimit=defaults.fpsLimit;save.showFps=defaults.showFps;save.showCps=defaults.showCps;save.showHitbox=defaults.showHitbox;save.decorations=defaults.decorations;persist();showSettings();}
+    if(action==='reset-settings'){save.controls=structuredClone(defaults.controls);save.restartDelay=defaults.restartDelay;save.resumeCountdown=defaults.resumeCountdown;save.musicVolume=defaults.musicVolume;save.sfxVolume=defaults.sfxVolume;save.fpsLimit=defaults.fpsLimit;save.showFps=defaults.showFps;save.showCps=defaults.showCps;save.showHitbox=defaults.showHitbox;save.decorations=defaults.decorations;persist();showSettings();}
     if(action==='add-control'){
       captureControlKey(target,key=>{
         if(save.controls.riseKeys.includes(key)){target.textContent='이미 등록된 키';return false;}
