@@ -2,6 +2,7 @@
   'use strict';
 
   const STORE = 'infinity-wave-v1';
+  const I18N = window.InfinityWaveI18n;
   const WORLD = { width: 900, height: 500 };
   const FRAME_LIMITS = [60, 120, 144, 240, 360, 0];
   const PHYSICS_STEP = 1 / 120;
@@ -146,23 +147,23 @@
   const legacyIconByColor = new Map(LEGACY_ICON_COLORS.map(item => [item.color, item]));
   const legacyTrailByColor = new Map(LEGACY_TRAIL_COLORS.map(item => [item.color, item]));
   const COLOR_FAMILIES = [
-    { label: '빨강', shades: ['#FFF1F2', '#FFD1D6', '#FDA4AF', '#FB7185', '#FF4747', '#E92738', '#C91431', '#A30D2A', '#801A28', '#5E1922', '#361017'] },
-    { label: '주황', shades: ['#FFF3E5', '#FEDDB9', '#FDBA74', '#FF972B', '#FF790F', '#EB5D08', '#C7490A', '#A73F16', '#813A21', '#63341F', '#3C2014'] },
-    { label: '노랑', shades: ['#FFFBDD', '#FFF59C', '#FDE047', '#FFDA33', '#FACC15', '#EAB308', '#CD920A', '#AE730B', '#855C19', '#675123', '#3E331A'] },
-    { label: '초록', shades: ['#F0FDD6', '#D8FAA2', '#BEF264', '#76EC38', '#A3E635', '#4CCA2B', '#35A72D', '#208131', '#246333', '#304F2C', '#18321D'] },
-    { label: '민트', shades: ['#DDFFF4', '#A7F3D0', '#6EE7B7', '#37E9BF', '#2DD4BF', '#16B8A6', '#079C8D', '#078477', '#226C63', '#28544D', '#193631'] },
-    { label: '파랑', shades: ['#E0F2FF', '#A5DBFF', '#68BDFA', '#38A2FF', '#22D3EE', '#197EE9', '#2B59E9', '#2345C4', '#243796', '#242F66', '#182142'] },
-    { label: '보라', shades: ['#F4EAFE', '#E3CDFF', '#C4B5FD', '#AC83FF', '#8B5CF6', '#9333EA', '#7727D2', '#6420AA', '#502782', '#3E235C', '#2B173F'] },
-    { label: '분홍', shades: ['#FFEAF6', '#FBCFE8', '#F9A8D4', '#FF81C6', '#F472B6', '#F33D9F', '#D51B83', '#AF176D', '#8A245B', '#632347', '#3D1A30'] },
-    { label: '무채색', shades: ['#FFFFFF', '#F2F2F2', '#DDDDDD', '#C2C2C2', '#AAAAAA', '#909090', '#767676', '#5C5C5C', '#424242', '#292929', '#151515', '#000000'] },
-  ].map(({ label, shades }) => ({
-    label,
+    { family: 'red', shades: ['#FFF1F2', '#FFD1D6', '#FDA4AF', '#FB7185', '#FF4747', '#E92738', '#C91431', '#A30D2A', '#801A28', '#5E1922', '#361017'] },
+    { family: 'orange', shades: ['#FFF3E5', '#FEDDB9', '#FDBA74', '#FF972B', '#FF790F', '#EB5D08', '#C7490A', '#A73F16', '#813A21', '#63341F', '#3C2014'] },
+    { family: 'yellow', shades: ['#FFFBDD', '#FFF59C', '#FDE047', '#FFDA33', '#FACC15', '#EAB308', '#CD920A', '#AE730B', '#855C19', '#675123', '#3E331A'] },
+    { family: 'green', shades: ['#F0FDD6', '#D8FAA2', '#BEF264', '#76EC38', '#A3E635', '#4CCA2B', '#35A72D', '#208131', '#246333', '#304F2C', '#18321D'] },
+    { family: 'mint', shades: ['#DDFFF4', '#A7F3D0', '#6EE7B7', '#37E9BF', '#2DD4BF', '#16B8A6', '#079C8D', '#078477', '#226C63', '#28544D', '#193631'] },
+    { family: 'blue', shades: ['#E0F2FF', '#A5DBFF', '#68BDFA', '#38A2FF', '#22D3EE', '#197EE9', '#2B59E9', '#2345C4', '#243796', '#242F66', '#182142'] },
+    { family: 'purple', shades: ['#F4EAFE', '#E3CDFF', '#C4B5FD', '#AC83FF', '#8B5CF6', '#9333EA', '#7727D2', '#6420AA', '#502782', '#3E235C', '#2B173F'] },
+    { family: 'pink', shades: ['#FFEAF6', '#FBCFE8', '#F9A8D4', '#FF81C6', '#F472B6', '#F33D9F', '#D51B83', '#AF176D', '#8A245B', '#632347', '#3D1A30'] },
+    { family: 'gray', shades: ['#FFFFFF', '#F2F2F2', '#DDDDDD', '#C2C2C2', '#AAAAAA', '#909090', '#767676', '#5C5C5C', '#424242', '#292929', '#151515', '#000000'] },
+  ].map(({ family, shades }) => ({
+    family,
     items: shades.map((color, index) => {
       const legacyIcon = legacyIconByColor.get(color), legacyTrail = legacyTrailByColor.get(color);
       const price = index === 3 ? 0 : 2 + Math.floor(index / 3);
       return {
         id: legacyIcon?.id || color.slice(1).toLowerCase(),
-        name: `${label} ${String(index + 1).padStart(2, '0')}`,
+        family, number: String(index + 1).padStart(2, '0'),
         color,
         iconPrice: legacyIcon?.price ?? price,
         trailPrice: legacyTrail?.price ?? price,
@@ -176,6 +177,7 @@
   const TRAIL_MITER_LIMIT = 3; // Keep the points on the steeper mini wave turns.
   const trailStroke = color => `fill="none" stroke="${color}" stroke-width="${TRAIL_WIDTH}" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="${TRAIL_MITER_LIMIT}"`;
   const defaults = {
+    language: I18N.detectLanguage(),
     icon: 0,
     coins: 0,
     ownedIcons: Array.from({ length: 10 }, (_, i) => i),
@@ -214,6 +216,7 @@
       const riseKeys = [...new Set(savedKeys.map(key => normalizeInputKey(key)).filter(key => key && key !== 'tab'))];
       const restored = { ...structuredClone(defaults), ...saved, controls: { riseKeys }, decorations: saved.decorations !== false,
         restartDelay: saved.restartDelay !== false, resumeCountdown: saved.resumeCountdown !== false };
+      restored.language = I18N.resolveLanguage(saved.language) || defaults.language;
       restored.coins = Math.max(0, Math.floor(Number(restored.coins) || 0));
       restored.ownedIcons = [...new Set([...defaults.ownedIcons, ...(Array.isArray(saved.ownedIcons) ? saved.ownedIcons : [])])].filter(index => Number.isInteger(index) && index >= 0 && index < SKINS.length);
       restored.icon = Number.isInteger(restored.icon) && restored.icon >= 0 && restored.icon < SKINS.length && restored.ownedIcons.includes(restored.icon) ? restored.icon : 0;
@@ -244,6 +247,10 @@
     } catch { return structuredClone(defaults); }
   };
   let save = readSave();
+  const t = (key, params) => I18N.translate(save.language, key, params);
+  const achievementName = item => t(`achievement.${item.id}`);
+  const colorName = item => t('colorName', { family: t(`color.${item.family}`), number: item.number });
+  document.documentElement.lang = save.language;
   const persist = () => {
     localStorage.setItem(STORE, JSON.stringify(save));
     achievementsDirty = false;
@@ -316,7 +323,7 @@
   function iconMarkup(index, mainColor = save.mainColor, secondaryColor = save.secondaryColor) {
     const secondary = colorValue(secondaryColor);
     const { facets, lines } = iconDecorationMarkup(index);
-    return `<svg class="icon-art" viewBox="0 0 100 70" role="img" aria-label="ICON ${String(index + 1).padStart(2, '0')}">
+    return `<svg class="icon-art" viewBox="0 0 100 70" role="img" aria-label="${t('iconNumber', { number: String(index + 1).padStart(2, '0') })}">
       <polygon points="${svgPoints(WAVE_ICON_BODY)}" fill="${colorValue(mainColor)}" stroke="${secondary}" stroke-width="${ICON_OUTLINE_WIDTH}" stroke-linejoin="miter" stroke-miterlimit="4"/>
       <g fill="${secondary}">${facets}</g>
       <g fill="none" stroke="${secondary}" stroke-width="${ICON_LINE_WIDTH}" stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="butt">${lines}</g>
@@ -357,7 +364,7 @@
     element.className = 'achievement-toast';
     element.setAttribute('role', 'status');
     element.setAttribute('aria-live', 'polite');
-    element.innerHTML = `${trophyMarkup()}<div><small>ACHIEVEMENT UNLOCKED</small><strong>${item.name}</strong></div>`;
+    element.innerHTML = `${trophyMarkup()}<div><small>${t('achievementUnlocked')}</small><strong>${achievementName(item)}</strong></div>`;
     document.body.append(element);
     activeAchievementToast = { id: item.id, element };
     achievementToastTimer = setTimeout(() => {
@@ -410,9 +417,9 @@
   }
 
   function achievementCondition(item) {
-    if (item.metric === 'distance') return `${item.target.toLocaleString()}m 달성`;
-    if (item.metric === 'deaths') return item.target === 1 ? '첫 사망' : `누적 ${item.target.toLocaleString()}번 사망`;
-    return item.metric === 'speed' ? '4배속 상태로 연속 500m 이동' : `모든 일반 아이콘 ${NORMAL_ICON_COUNT}종 수집`;
+    if (item.metric === 'distance') return t('distanceCondition', { count: item.target.toLocaleString() });
+    if (item.metric === 'deaths') return item.target === 1 ? t('firstDeathCondition') : t('deathsCondition', { count: item.target.toLocaleString() });
+    return item.metric === 'speed' ? t('speedCondition') : t('collectorCondition', { count: NORMAL_ICON_COUNT });
   }
 
   function achievementIcon(item) {
@@ -426,21 +433,21 @@
 
   function achievementAction(item) {
     const state = save.achievements[item.id];
-    if (state.claimed) return '<span class="achievement-claimed">✓ CLAIMED</span>';
-    if (state.unlocked) return `<button class="arcade-button achievement-claim" data-action="claim-achievement" data-achievement="${item.id}">CLAIM</button>`;
-    return '<span class="achievement-locked">진행 중</span>';
+    if (state.claimed) return `<span class="achievement-claimed">✓ ${t('claimed')}</span>`;
+    if (state.unlocked) return `<button class="arcade-button achievement-claim" data-action="claim-achievement" data-achievement="${item.id}">${t('claim')}</button>`;
+    return `<span class="achievement-locked">${t('inProgress')}</span>`;
   }
 
   function achievementCard(item) {
     const state = save.achievements[item.id];
-    const unit = item.metric === 'distance' || item.metric === 'speed' ? 'm' : item.metric === 'deaths' ? '회' : '종';
+    const unit = item.metric === 'distance' || item.metric === 'speed' ? 'm' : t(item.metric === 'deaths' ? 'deathUnit' : 'iconUnit');
     return `<article class="achievement-card ${state.unlocked ? 'unlocked' : ''}" data-achievement-card="${item.id}">
       <div class="achievement-icon">${achievementIcon(item)}</div>
-      <div class="achievement-info"><h2>${state.unlocked ? '<span class="achievement-check" aria-label="달성">✓</span>' : ''}${item.name}</h2>
+      <div class="achievement-info"><h2>${state.unlocked ? `<span class="achievement-check" aria-label="${t('unlocked')}">✓</span>` : ''}${achievementName(item)}</h2>
         <p>${achievementCondition(item)}</p>
-        <div class="achievement-progress"><progress value="${state.progress}" max="${item.target}" aria-label="${item.name} 진행도"></progress><span>${state.progress.toLocaleString()} / ${item.target.toLocaleString()}${unit}</span></div>
+        <div class="achievement-progress"><progress value="${state.progress}" max="${item.target}" aria-label="${t('achievementProgress', { name: achievementName(item) })}"></progress><span>${state.progress.toLocaleString()} / ${item.target.toLocaleString()}${unit}</span></div>
       </div>
-      <div class="achievement-reward"><span>${item.coins ? `${coinIconMarkup()}${item.coins.toLocaleString()} 코인` : '한정 ICON #18'}</span><div class="achievement-action">${achievementAction(item)}</div></div>
+      <div class="achievement-reward"><span>${item.coins ? `${coinIconMarkup()}${t('coins', { count: item.coins.toLocaleString() })}` : t('limitedIcon')}</span><div class="achievement-action">${achievementAction(item)}</div></div>
     </article>`;
   }
 
@@ -452,12 +459,12 @@
     if (achievementsDirty) persist();
     const completed = ACHIEVEMENTS.filter(item => save.achievements[item.id].unlocked).length;
     shell(`<section class="page achievements-page">
-      <button class="arcade-button back-button" data-action="home" aria-label="뒤로 가기">←</button>
-      <h1 class="screen-title">ACHIEVEMENTS</h1>
-      <div class="achievement-overview"><span>${trophyMarkup()}<strong>${completed} / ${ACHIEVEMENTS.length}</strong> 달성</span><span>${Math.round(completed / ACHIEVEMENTS.length * 100)}%</span>
-        <progress value="${completed}" max="${ACHIEVEMENTS.length}" aria-label="전체 업적 달성 진행도"></progress></div>
-      <div class="achievement-balance" aria-label="보유 코인">${coinIconMarkup()}<strong id="achievement-coins">${save.coins.toLocaleString()}</strong></div>
-      <div class="achievement-list" tabindex="0" aria-label="업적 목록">${ACHIEVEMENTS.map(achievementCard).join('')}</div>
+      <button class="arcade-button back-button" data-action="home" aria-label="${t('back')}">←</button>
+      <h1 class="screen-title">${t('achievements')}</h1>
+      <div class="achievement-overview"><span>${trophyMarkup()}<strong>${completed} / ${ACHIEVEMENTS.length}</strong> ${t('completed')}</span><span>${Math.round(completed / ACHIEVEMENTS.length * 100)}%</span>
+        <progress value="${completed}" max="${ACHIEVEMENTS.length}" aria-label="${t('totalProgress')}"></progress></div>
+      <div class="achievement-balance" aria-label="${t('coinsLabel')}">${coinIconMarkup()}<strong id="achievement-coins">${save.coins.toLocaleString()}</strong></div>
+      <div class="achievement-list" tabindex="0" aria-label="${t('achievementList')}">${ACHIEVEMENTS.map(achievementCard).join('')}</div>
       <p class="achievement-feedback" id="achievement-feedback" role="status"></p>
     </section>`);
   }
@@ -490,11 +497,11 @@
         if (card) card.querySelector('.achievement-action').innerHTML = achievementAction(item);
         app.querySelector('#achievement-coins').textContent = save.coins.toLocaleString();
         app.querySelector('#achievement-feedback').textContent = save.achievements[id].claimed
-          ? (item.coins ? `${item.coins.toLocaleString()} 코인을 받았습니다.` : '한정 ICON #18을 받았습니다. SKIN에서 장착할 수 있습니다.') : '';
+          ? (item.coins ? t('coinClaimed', { count: item.coins.toLocaleString() }) : t('iconClaimed')) : '';
       }
     } catch {
       const feedback = app.querySelector('#achievement-feedback');
-      if (feedback) feedback.textContent = '저장하지 못했습니다. 보상을 다시 수령해 주세요.';
+      if (feedback) feedback.textContent = t('claimFailed');
       if (button?.isConnected) button.disabled = false;
     } finally {
       claimingAchievements.delete(id);
@@ -535,7 +542,7 @@
     const toggle = app.querySelector('.home-fullscreen-toggle');
     if (!toggle) return;
     const active = Boolean(document.fullscreenElement);
-    const label = active ? '전체 화면 종료' : '전체 화면 켜기';
+    const label = t(active ? 'fullscreenExit' : 'fullscreenEnter');
     const corners = active ? 'M4 9h5V4 M20 9h-5V4 M4 15h5v5 M20 15h-5v5' : 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5';
     toggle.setAttribute('aria-pressed', String(active));
     toggle.setAttribute('aria-label', label);
@@ -554,7 +561,7 @@
       button.setAttribute('aria-pressed', String(button.dataset.gameMode === mode));
     }
     app.querySelector('#home-mode-detail').textContent = mode === 'hard'
-      ? '미니 웨이브 · 4배속 고정' : 'ENDLESS';
+      ? t('hardDescription') : t('endless');
     animateBestCounter(app.querySelector('#home-best-value'), bestForMode(mode));
   }
 
@@ -563,22 +570,22 @@
     stopGame(); currentView = 'home'; menuHue = randomHue(); setHue(menuHue);
     shell(`<section class="page home-page">
       <h1 class="game-title" aria-label="Infinity Wave"><span class="logo-mark" aria-hidden="true">∞</span><span class="logo-copy"><span>INFINITY</span><strong>WAVE</strong></span></h1>
-      <div class="home-coin-balance" aria-label="보유 코인 ${save.coins}개">${coinIconMarkup()}<span>${save.coins}</span></div>
-      <section class="home-play-panel" aria-label="무한 모드">
-        <div class="home-mode-selector" role="group" aria-label="게임 모드 선택">
-          <button class="home-mode-button" data-action="select-game-mode" data-game-mode="normal" aria-pressed="${selectedGameMode === 'normal'}">일반 모드</button>
-          <button class="home-mode-button" data-action="select-game-mode" data-game-mode="hard" aria-pressed="${selectedGameMode === 'hard'}">하드 모드</button>
+      <div class="home-coin-balance" aria-label="${t('balance', { count: save.coins })}">${coinIconMarkup()}<span>${save.coins}</span></div>
+      <section class="home-play-panel" aria-label="${t('endless')}">
+        <div class="home-mode-selector" role="group" aria-label="${t('modeSelect')}">
+          <button class="home-mode-button" data-action="select-game-mode" data-game-mode="normal" aria-pressed="${selectedGameMode === 'normal'}">${t('normalMode')}</button>
+          <button class="home-mode-button" data-action="select-game-mode" data-game-mode="hard" aria-pressed="${selectedGameMode === 'hard'}">${t('hardMode')}</button>
         </div>
-        <div class="home-mode-detail" id="home-mode-detail">${selectedGameMode === 'hard' ? '미니 웨이브 · 4배속 고정' : 'ENDLESS'}</div>
-        <div class="home-best"><span>HIGHSCORE</span><strong><span id="home-best-value">${bestForMode(selectedGameMode)}</span><small>m</small></strong></div>
+        <div class="home-mode-detail" id="home-mode-detail">${selectedGameMode === 'hard' ? t('hardDescription') : t('endless')}</div>
+        <div class="home-best"><span>${t('highscore')}</span><strong><span id="home-best-value">${bestForMode(selectedGameMode)}</span><small>m</small></strong></div>
         <div class="home-action-row">
-          ${button('<span class="start-glyph">▶</span> START', 'infinite', 'start-button')}
-          <div class="home-noclip-panel"><strong>NOCLIP</strong><button class="noclip-toggle ${save.noclip ? 'active' : ''}" data-action="toggle-noclip" aria-pressed="${save.noclip}"><span class="noclip-knob"></span><span>${save.noclip ? 'ON' : 'OFF'}</span></button></div>
+          ${button(`<span class="start-glyph">▶</span> ${t('start')}`, 'infinite', 'start-button')}
+          <div class="home-noclip-panel"><strong>${t('noclip')}</strong><button class="noclip-toggle ${save.noclip ? 'active' : ''}" data-action="toggle-noclip" aria-pressed="${save.noclip}"><span class="noclip-knob"></span><span>${t(save.noclip ? 'on' : 'off')}</span></button></div>
         </div>
-        <div class="home-start-hint">PRESS SPACE TO START</div>
+        <div class="home-start-hint">${t('startHint')}</div>
       </section>
-      <p class="home-tagline">HOW FAR CAN YOU GO?</p>
-      <nav class="home-footer">${button(`<span class="footer-icon skin-footer-icon">${iconMarkup(save.icon)}</span><span>SKIN</span>`, 'icons', 'footer-button skin-footer-button')}${button(`${trophyMarkup('footer-icon')}<span>ACHIEVEMENTS</span>`, 'achievements', 'footer-button achievement-footer-button')}${button('<svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14 5l2.4-.2.9 2.2 2 1.3-.6 2.4.6 2.4-2 1.3-.9 2.2L14 16.4 12 18l-2-1.6-2.4.2-.9-2.2-2-1.3.6-2.4-.6-2.4 2-1.3.9-2.2L10 5z"/><circle cx="12" cy="10.8" r="3.1"/></svg><span>SETTINGS</span>', 'settings', 'footer-button')}</nav>
+      <p class="home-tagline">${t('tagline')}</p>
+      <nav class="home-footer">${button(`<span class="footer-icon skin-footer-icon">${iconMarkup(save.icon)}</span><span>${t('skin')}</span>`, 'icons', 'footer-button skin-footer-button')}${button(`${trophyMarkup('footer-icon')}<span>${t('achievements')}</span>`, 'achievements', 'footer-button achievement-footer-button')}${button(`<svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14 5l2.4-.2.9 2.2 2 1.3-.6 2.4.6 2.4-2 1.3-.9 2.2L14 16.4 12 18l-2-1.6-2.4.2-.9-2.2-2-1.3.6-2.4-.6-2.4 2-1.3.9-2.2L10 5z"/><circle cx="12" cy="10.8" r="3.1"/></svg><span>${t('settings')}</span>`, 'settings', 'footer-button')}</nav>
       <button class="arcade-button home-fullscreen-toggle" type="button" data-action="toggle-fullscreen"></button>
     </section>`);
     syncFullscreenButton();
@@ -596,21 +603,21 @@
     const colorKey = () => category === 'TRAIL' ? 'trailStyle' : colorTarget === 'main' ? 'mainColor' : 'secondaryColor';
     const colorOwners = () => category === 'TRAIL' ? save.ownedTrails : save.ownedColors;
     const colorPrice = item => category === 'TRAIL' ? item.trailPrice : item.iconPrice;
-    const colorDescription = (item, locked) => `${item.name} ${item.color}${locked ? ` · ${colorPrice(item)} 코인` : ''}`;
+    const colorDescription = (item, locked) => `${colorName(item)} ${item.color}${locked ? ` · ${t('coins', { count: colorPrice(item) })}` : ''}`;
 
     shell(`<section class="page skin-page customization-page">
-      <button class="arcade-button back-button" data-action="home" aria-label="뒤로 가기">←</button>
-      <h1 class="screen-title">CUSTOMIZE</h1>
-      <nav class="custom-categories" aria-label="커스터마이징 분류">
-        <button class="custom-category" data-custom-category="ICON">ICON</button>
-        <button class="custom-category" data-custom-category="COLOR">COLOR</button>
-        <button class="custom-category" data-custom-category="TRAIL">TRAIL</button>
+      <button class="arcade-button back-button" data-action="home" aria-label="${t('back')}">←</button>
+      <h1 class="screen-title">${t('customize')}</h1>
+      <nav class="custom-categories" aria-label="${t('categories')}">
+        <button class="custom-category" data-custom-category="ICON">${t('icon')}</button>
+        <button class="custom-category" data-custom-category="COLOR">${t('color')}</button>
+        <button class="custom-category" data-custom-category="TRAIL">${t('trail')}</button>
       </nav>
-      <div class="custom-coin-balance" aria-label="보유 코인 ${save.coins}개">${coinIconMarkup()}<span>${save.coins}</span></div>
+      <div class="custom-coin-balance" aria-label="${t('balance', { count: save.coins })}">${coinIconMarkup()}<span>${save.coins}</span></div>
       <div class="skin-layout custom-layout">
         <section class="skin-preview-panel">
           <div class="skin-preview-scene"><div class="skin-preview-trail" aria-hidden="true"><svg viewBox="0 0 500 160"><polyline points="0,122 92,122 176,38 260,122 332,50 404,122 500,122" ${trailStroke(colorValue(save.trailStyle))}/></svg></div><div class="skin-preview-icon" id="icon-preview">${iconMarkup(save.icon)}</div></div>
-          <div class="color-targets" aria-label="아이콘 색상 영역" hidden><button class="color-target" data-color-target="main">메인</button><button class="color-target" data-color-target="secondary">보조</button></div>
+          <div class="color-targets" aria-label="${t('colorTargets')}" hidden><button class="color-target" data-color-target="main">${t('main')}</button><button class="color-target" data-color-target="secondary">${t('secondary')}</button></div>
           <h2 class="skin-name" id="skin-name"></h2>
           <div class="custom-feedback" id="custom-feedback" aria-live="polite"></div>
         </section>
@@ -642,7 +649,7 @@
       if (price) {
         save.coins -= price;
         setText(balanceNumber, String(save.coins));
-        setAttribute(balance, 'aria-label', `보유 코인 ${save.coins}개`);
+        setAttribute(balance, 'aria-label', t('balance', { count: save.coins }));
       }
       return true;
     }
@@ -659,17 +666,17 @@
         const { facets, lines } = iconDecorationMarkup(save.icon);
         previewFacets.innerHTML = facets;
         previewLines.innerHTML = lines;
-        setAttribute(preview, 'aria-label', `ICON ${iconNumber(save.icon)}`);
+        setAttribute(preview, 'aria-label', t('iconNumber', { number: iconNumber(save.icon) }));
         previewIcon = save.icon;
       }
       if (category === 'ICON') {
-        setText(name, `ICON ${iconNumber(save.icon)}`);
+        setText(name, t('iconNumber', { number: iconNumber(save.icon) }));
       } else {
         const selection = COLOR_BY_ID.get(previewColor || save[key]);
-        const targetName = key === 'trailStyle' ? '트레일' : key === 'mainColor' ? '메인' : '보조';
-        setText(name, `${targetName} · ${selection.name}`);
+        const targetName = t(key === 'trailStyle' ? 'trail' : key === 'mainColor' ? 'main' : 'secondary');
+        setText(name, `${targetName} · ${colorName(selection)}`);
       }
-      setText(feedback, previewColor ? '미리보기 · 코인이 부족합니다.' : '');
+      setText(feedback, previewColor ? t('previewInsufficient') : '');
     }
     function updateSelection(button, previousValue, dataKey) {
       const previous = picker.querySelector(`[${dataKey}="${previousValue}"]`);
@@ -699,7 +706,8 @@
       targetControls.hidden = category !== 'COLOR';
       if (paletteView) {
         const ownership = colorOwners(), selected = save[colorKey()];
-        const families = COLOR_FAMILIES.map(({ label, items }) => {
+        const families = COLOR_FAMILIES.map(({ family, items }) => {
+          const label = t(`color.${family}`);
           const swatches = items.map(item => {
             const price = colorPrice(item), locked = price > 0 && !ownership.includes(item.id);
             const description = colorDescription(item, locked);
@@ -707,19 +715,19 @@
           }).join('');
           return `<section class="palette-family" aria-label="${label}"><h3>${label}</h3><div class="palette-swatches">${swatches}</div></section>`;
         }).join('');
-        picker.innerHTML = `<div class="color-palette" aria-label="${category === 'TRAIL' ? '트레일' : '아이콘'} 색상 팔레트">${families}</div>`;
+        picker.innerHTML = `<div class="color-palette" aria-label="${t('colorPalette', { target: t(category === 'TRAIL' ? 'trail' : 'icon') })}">${families}</div>`;
       } else {
         const cards = SKINS.map((_, index) => {
           const owned = save.ownedIcons.includes(index), selected = save.icon === index, price = iconPrice(index);
           const limited = index === COLLECTOR_ICON_INDEX;
           const number = iconNumber(index);
-          return `<button class="shop-card shop-card-icon ${selected ? 'selected' : ''} ${owned ? '' : 'locked'}" data-shop-icon="${index}" aria-label="ICON ${number} ${owned ? '소유' : limited ? 'Collector 업적 보상' : `${price} 코인`}" aria-pressed="${selected}">
+          return `<button class="shop-card shop-card-icon ${selected ? 'selected' : ''} ${owned ? '' : 'locked'}" data-shop-icon="${index}" aria-label="${t('iconNumber', { number })} ${owned ? t('owned') : limited ? t('collectorReward') : t('coins', { count: price })}" aria-pressed="${selected}">
             <span class="icon-selection-check" aria-hidden="true">✓</span>
             ${iconMarkup(index)}<strong>#${number}</strong>
-            ${owned ? '<span class="shop-owned">OWNED</span>' : limited ? '<span class="shop-price">COLLECTOR</span>' : `<span class="shop-price">${lockMarkup}${price} ${coinIconMarkup()}</span>`}
+            ${owned ? `<span class="shop-owned">${t('owned')}</span>` : limited ? `<span class="shop-price">${achievementName(ACHIEVEMENTS.find(item => item.id === 'collector'))}</span>` : `<span class="shop-price">${lockMarkup}${price} ${coinIconMarkup()}</span>`}
           </button>`;
         }).join('');
-        picker.innerHTML = `<div class="custom-item-grid" aria-label="구매 및 장착 아이템">${cards}</div>`;
+        picker.innerHTML = `<div class="custom-item-grid" aria-label="${t('items')}">${cards}</div>`;
       }
       picker.scrollTop = 0;
       updateTabs();
@@ -752,19 +760,19 @@
         }
         if (!save.ownedIcons.includes(index)) {
           if (index === COLLECTOR_ICON_INDEX) {
-            setText(feedback, 'Collector 업적 보상을 수령하면 장착할 수 있습니다.');
+            setText(feedback, t('collectorHint'));
             return;
           }
           if (!purchase(iconPrice(index))) {
-            setText(feedback, '코인이 부족합니다.');
+            setText(feedback, t('insufficientCoins'));
             return;
           }
           save.ownedIcons.push(index);
           iconButton.classList.remove('locked');
-          setAttribute(iconButton, 'aria-label', `ICON ${iconNumber(index)} 소유`);
+          setAttribute(iconButton, 'aria-label', `${t('iconNumber', { number: iconNumber(index) })} ${t('owned')}`);
           const info = iconButton.querySelector('.shop-price');
           info.className = 'shop-owned';
-          info.textContent = 'OWNED';
+          info.textContent = t('owned');
         }
         const previous = save.icon;
         save.icon = index;
@@ -813,32 +821,50 @@
 
   function captureControlKey(buttonEl, onKey) {
     cancelKeyBinding();
-    buttonEl.textContent = '키를 누르세요 · ESC 취소';
+    buttonEl.textContent = t('pressKey');
     keyBindingListener = event => {
       const key = normalizeInputKey(event.key, event.code);
       if (event.repeat) { event.preventDefault(); return; }
-      if (key === 'tab') { event.preventDefault(); buttonEl.textContent = 'TAB은 일시정지 키입니다'; return; }
+      if (key === 'tab') { event.preventDefault(); buttonEl.textContent = t('tabReserved'); return; }
       if (key === 'escape') { event.preventDefault(); cancelKeyBinding(); showSettings(); return; }
-      if (!key || key === 'unidentified') { event.preventDefault(); buttonEl.textContent = '이 키는 등록할 수 없습니다'; return; }
+      if (!key || key === 'unidentified') { event.preventDefault(); buttonEl.textContent = t('invalidKey'); return; }
       event.preventDefault();
       if (onKey(key)) cancelKeyBinding();
     };
     window.addEventListener('keydown', keyBindingListener);
   }
 
+  function setLanguage(value) {
+    const language = I18N.resolveLanguage(value);
+    if (!language || language === save.language) return;
+    save.language = language;
+    persist();
+    document.documentElement.lang = language;
+    if (activeAchievementToast) {
+      const item = ACHIEVEMENTS.find(candidate => candidate.id === activeAchievementToast.id);
+      activeAchievementToast.element.querySelector('small').textContent = t('achievementUnlocked');
+      activeAchievementToast.element.querySelector('strong').textContent = achievementName(item);
+    }
+    const scrollTop = app.querySelector('.settings-page')?.scrollTop || 0;
+    showSettings();
+    app.querySelector('.settings-page').scrollTop = scrollTop;
+    app.querySelector('#language-select').focus({ preventScroll: true });
+  }
+
   function showSettings() {
     cancelKeyBinding();
     stopGame(); currentView = 'settings'; setHue(menuHue);
-    const tabs = [['keys', '조작'], ['sound', '소리'], ['display', '화면']];
+    const tabs = [['keys', t('controls')], ['sound', t('sound')], ['display', t('display')]];
     let content = '';
-    if (settingsTab === 'keys') content = `<div class="setting-row controls-heading"><div><label>상승 조작키</label><small>등록한 키를 누르고 있는 동안 상승합니다.</small></div>${button('＋ 키 추가', 'add-control', 'add-control-button')}</div><div class="control-key-list">${save.controls.riseKeys.length ? save.controls.riseKeys.map((key, index) => `<div class="control-key-row"><button class="key-bind" data-bind-index="${index}">${esc(keyLabel(key))}　변경</button><button class="remove-control" data-remove-control="${index}" aria-label="${esc(keyLabel(key))} 키 삭제">×</button></div>`).join('') : '<p class="empty-controls">등록된 조작키가 없습니다.</p>'}</div>`;
+    if (settingsTab === 'keys') content = `<div class="setting-row controls-heading"><div><label>${t('riseKeys')}</label><small>${t('riseHelp')}</small></div>${button(t('addKey'), 'add-control', 'add-control-button')}</div><div class="control-key-list">${save.controls.riseKeys.length ? save.controls.riseKeys.map((key, index) => `<div class="control-key-row"><button class="key-bind" data-bind-index="${index}">${esc(keyLabel(key))}　${t('changeKey')}</button><button class="remove-control" data-remove-control="${index}" aria-label="${esc(t('removeKey', { key: keyLabel(key) }))}">×</button></div>`).join('') : `<p class="empty-controls">${t('noKeys')}</p>`}</div>`;
     if (settingsTab === 'keys') content += [
-      ['restartDelay', 'toggle-restart-delay', 'Restart Delay', '사망 후 1초 동안 재시작 대기'],
-      ['resumeCountdown', 'toggle-resume-countdown', 'Resume Countdown', '재개 전 3 → 2 → 1 카운트다운'],
-    ].map(([key, action, label, description]) => `<div class="setting-row"><div><label>${label}</label><small>${description}</small></div><button class="setting-toggle ${save[key] ? 'on' : ''}" data-action="${action}" aria-label="${label}" aria-pressed="${save[key]}">${save[key] ? 'ON' : 'OFF'}</button></div>`).join('');
-    if (settingsTab === 'sound') content = `<div class="setting-row"><div><label>배경음악 음량</label></div><div class="range-control"><input type="range" min="0" max="100" value="${save.musicVolume}" data-setting="musicVolume"><output>${save.musicVolume}%</output></div></div><div class="setting-row"><div><label>효과음 음량</label></div><div class="range-control"><input type="range" min="0" max="100" value="${save.sfxVolume}" data-setting="sfxVolume"><output>${save.sfxVolume}%</output></div></div>`;
-    if (settingsTab === 'display') content = `<div class="setting-row"><div><label>프레임 제한</label></div><select data-setting="fpsLimit">${FRAME_LIMITS.map(limit => `<option value="${limit}" ${save.fpsLimit === limit ? 'selected' : ''}>${limit ? `${limit} FPS` : '제한 없음'}</option>`).join('')}</select></div><div class="setting-row"><div><label>FPS 표시</label></div><input type="checkbox" data-setting="showFps" ${save.showFps ? 'checked' : ''}></div><div class="setting-row"><div><label>CPS 표시</label><small>현재 / 누적 / 최대</small></div><button class="setting-toggle ${save.showCps ? 'on' : ''}" data-action="toggle-cps">${save.showCps ? '켜짐' : '꺼짐'}</button></div><div class="setting-row"><div><label>히트박스 표시</label><small>플레이어와 장애물 충돌 영역</small></div><button class="setting-toggle ${save.showHitbox ? 'on' : ''}" data-action="toggle-hitbox">${save.showHitbox ? '켜짐' : '꺼짐'}</button></div><div class="setting-row"><div><label>장식 효과</label><small>배경·궤적·파티클 시각 효과</small></div><button class="setting-toggle ${save.decorations ? 'on' : ''}" data-action="toggle-decorations">${save.decorations ? '켜짐' : '꺼짐'}</button></div>`;
-    shell(`<section class="page settings-page"><button class="arcade-button back-button" data-action="home" aria-label="뒤로 가기">←</button><h1 class="screen-title">SETTINGS</h1><div class="settings-layout"><nav class="settings-tabs">${tabs.map(([id, label]) => `<button class="settings-tab ${settingsTab === id ? 'active' : ''}" data-tab="${id}">${label}</button>`).join('')}</nav><section class="settings-panel"><h2>${tabs.find(([id]) => id === settingsTab)[1]}</h2>${content}<div class="settings-reset">${button('설정 초기화', 'reset-settings')}<small>기록과 스킨은 유지됩니다.</small></div></section></div></section>`);
+      ['restartDelay', 'toggle-restart-delay', 'restartDelay', 'restartDelayHelp'],
+      ['resumeCountdown', 'toggle-resume-countdown', 'resumeCountdown', 'resumeCountdownHelp'],
+    ].map(([key, action, label, description]) => `<div class="setting-row"><div><label>${t(label)}</label><small>${t(description)}</small></div><button class="setting-toggle ${save[key] ? 'on' : ''}" data-action="${action}" aria-label="${t(label)}" aria-pressed="${save[key]}">${t(save[key] ? 'on' : 'off')}</button></div>`).join('');
+    if (settingsTab === 'sound') content = `<div class="setting-row"><div><label>${t('musicVolume')}</label></div><div class="range-control"><input type="range" min="0" max="100" value="${save.musicVolume}" data-setting="musicVolume"><output>${save.musicVolume}%</output></div></div><div class="setting-row"><div><label>${t('sfxVolume')}</label></div><div class="range-control"><input type="range" min="0" max="100" value="${save.sfxVolume}" data-setting="sfxVolume"><output>${save.sfxVolume}%</output></div></div>`;
+    if (settingsTab === 'display') content = `<div class="setting-row"><div><label>${t('frameLimit')}</label></div><select data-setting="fpsLimit" aria-label="${t('frameLimit')}">${FRAME_LIMITS.map(limit => `<option value="${limit}" ${save.fpsLimit === limit ? 'selected' : ''}>${limit ? `${limit} FPS` : t('unlimited')}</option>`).join('')}</select></div><div class="setting-row"><div><label>${t('showFps')}</label></div><input type="checkbox" data-setting="showFps" aria-label="${t('showFps')}" ${save.showFps ? 'checked' : ''}></div><div class="setting-row"><div><label>${t('showCps')}</label><small>${t('cpsHelp')}</small></div><button class="setting-toggle ${save.showCps ? 'on' : ''}" data-action="toggle-cps">${t(save.showCps ? 'on' : 'off')}</button></div><div class="setting-row"><div><label>${t('showHitbox')}</label><small>${t('hitboxHelp')}</small></div><button class="setting-toggle ${save.showHitbox ? 'on' : ''}" data-action="toggle-hitbox">${t(save.showHitbox ? 'on' : 'off')}</button></div><div class="setting-row"><div><label>${t('decorations')}</label><small>${t('decorationsHelp')}</small></div><button class="setting-toggle ${save.decorations ? 'on' : ''}" data-action="toggle-decorations">${t(save.decorations ? 'on' : 'off')}</button></div>`;
+    shell(`<section class="page settings-page"><button class="arcade-button back-button" data-action="home" aria-label="${t('back')}">←</button><h1 class="screen-title">${t('settings')}</h1><div class="settings-layout"><nav class="settings-tabs">${tabs.map(([id, label]) => `<button class="settings-tab ${settingsTab === id ? 'active' : ''}" data-tab="${id}">${label}</button>`).join('')}</nav><section class="settings-panel"><div class="setting-row language-setting"><div><label for="language-select">${t('language')}</label><small>${t('languageHelp')}</small></div><select id="language-select">${I18N.languages.map(({ code, label }) => `<option value="${code}" ${save.language === code ? 'selected' : ''}>${label}</option>`).join('')}</select></div><h2>${tabs.find(([id]) => id === settingsTab)[1]}</h2>${content}<div class="settings-reset">${button(t('resetSettings'), 'reset-settings')}<small>${t('resetHelp')}</small></div></section></div></section>`);
+    app.querySelector('#language-select').addEventListener('change', event => setLanguage(event.target.value));
     app.querySelectorAll('[data-tab]').forEach(el => el.addEventListener('click', () => { settingsTab = el.dataset.tab; showSettings(); }));
     app.querySelectorAll('[data-setting]').forEach(el => el.addEventListener('input', () => {
       const key = el.dataset.setting; save[key] = el.type === 'checkbox' ? el.checked : Number(el.value);
@@ -848,7 +874,7 @@
     app.querySelectorAll('[data-bind-index]').forEach(el => el.addEventListener('click', () => {
       const index = Number(el.dataset.bindIndex);
       captureControlKey(el, key => {
-        if (save.controls.riseKeys.some((existing, i) => existing === key && i !== index)) { el.textContent = '이미 등록된 키'; return false; }
+        if (save.controls.riseKeys.some((existing, i) => existing === key && i !== index)) { el.textContent = t('duplicateKey'); return false; }
         save.controls.riseKeys[index] = key; persist(); showSettings(); return true;
       });
     }));
@@ -1531,16 +1557,16 @@
     appendTrailPoint(game.distance, game.y);
     game.visualAngle = 0; game.visualAngleFrom = 0; game.visualAngleTarget = 0; game.visualAngleElapsed = 0;
     game.displayedDistance = -1; game.displayedBest = null; game.displayedNoclip = null; game.cpsDisplayText = '';
-    shell(`<section class="game-page"><div class="game-wrap"><canvas id="game-canvas" aria-label="무한 웨이브 게임 화면"></canvas>
+    shell(`<section class="game-page"><div class="game-wrap"><canvas id="game-canvas" aria-label="${t('gameCanvas')}"></canvas>
       <header class="game-hud">
-        <button class="pause-trigger" data-action="pause-toggle" aria-label="일시정지"><span></span><span></span></button>
+        <button class="pause-trigger" data-action="pause-toggle" aria-label="${t('pause')}"><span></span><span></span></button>
         <strong id="progress" class="current-distance">0<span>m</span></strong>
         <div class="right-hud">
-          <div class="highscore"><div class="highscore-heading"><small>HIGHSCORE</small><span class="noclip-status-dot" id="noclip-status-dot" data-active="${game.noclip ? 'true' : 'false'}" role="status" aria-label="${game.noclip ? '노클립 활성화' : '노클립 비활성화'}"></span></div><strong id="best">${best}m</strong></div>
+          <div class="highscore"><div class="highscore-heading"><small>${t('highscore')}</small><span class="noclip-status-dot" id="noclip-status-dot" data-active="${game.noclip ? 'true' : 'false'}" role="status" aria-label="${t(game.noclip ? 'noclipOn' : 'noclipOff')}"></span></div><strong id="best">${best}m</strong></div>
           ${save.showFps ? '<div class="fps" id="fps">0 FPS</div>' : ''}${save.showCps ? '<div class="game-cps" id="cps">0/0/0 CPS</div>' : ''}
         </div>
       </header>
-      <div class="game-overlay" id="overlay" hidden><div class="confetti" id="confetti" aria-hidden="true"></div><div class="game-state-panel"><h2 id="overlay-title">PAUSE</h2><div class="overlay-scores"><div><small>SCORE</small><strong id="overlay-score">0m</strong></div><div><small>HIGHSCORE</small><strong id="overlay-best">${best}m</strong></div></div><div class="run-coin-reward" id="run-coin-reward" hidden>${coinIconMarkup()}<span id="run-coin-count">+0</span></div><div class="new-record" id="new-record" hidden>NEW BEST</div><div class="overlay-actions" id="overlay-actions"></div></div></div>
+      <div class="game-overlay" id="overlay" hidden><div class="confetti" id="confetti" aria-hidden="true"></div><div class="game-state-panel"><h2 id="overlay-title">${t('pause')}</h2><div class="overlay-scores"><div><small>${t('score')}</small><strong id="overlay-score">0m</strong></div><div><small>${t('highscore')}</small><strong id="overlay-best">${best}m</strong></div></div><div class="run-coin-reward" id="run-coin-reward" hidden aria-label="${t('coinsLabel')}">${coinIconMarkup()}<span id="run-coin-count">+0</span></div><div class="new-record" id="new-record" hidden>${t('newBest')}</div><div class="overlay-actions" id="overlay-actions"></div></div></div>
       <div class="resume-countdown" id="resume-countdown" aria-live="polite" aria-atomic="true" hidden></div>
     </div></section>`, false);
     const canvas = app.querySelector('#game-canvas'); const ctx = canvas.getContext('2d', { alpha: false });
@@ -1548,8 +1574,10 @@
     const resize = () => {
       const rect = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
       const width = Math.max(1, Math.round(rect.width * dpr)), height = Math.max(1, Math.round(rect.height * dpr));
-      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; game.hexPattern = createHexPattern(ctx); }
+      const sizeChanged = canvas.width !== width || canvas.height !== height;
+      if (sizeChanged) { canvas.width = width; canvas.height = height; game.hexPattern = createHexPattern(ctx); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (sizeChanged && game.paused && game.renderFrozen) game.renderFrozen();
     };
     resize(); const observer = new ResizeObserver(resize); observer.observe(canvas); window.addEventListener('resize', resize);
     game.resize = resize; game.resizeObserver = observer;
@@ -1587,7 +1615,24 @@
       if (activeGame.ended) return;
       activeGame.rafId = requestAnimationFrame(activeGame.frame);
     };
-    activeGame.rafId = requestAnimationFrame(activeGame.frame);
+    activeGame.renderFrozen = () => {
+      const scale = Math.min(canvas.clientWidth / WORLD.width, canvas.clientHeight / WORLD.height);
+      if (scale <= 0) return;
+      const viewWorldWidth = canvas.clientWidth / (scale * .97);
+      ensureTerrain(viewWorldWidth);
+      ensurePortals(activeGame.distance + viewWorldWidth / 2 + 320, activeGame.distance - viewWorldWidth / 2);
+      while (activeGame.nextPatternX < activeGame.distance + viewWorldWidth / 2 + 300) {
+        const pattern = makeObstaclePattern(activeGame.nextPatternIndex++, activeGame.nextPatternX);
+        activeGame.obstacles.push(...pattern.obstacles);
+        activeGame.nextPatternX = pattern.nextX;
+      }
+      // Draw the prepared scene once, with no camera easing or physics advance.
+      activeGame.cameraAt = null;
+      renderGame(performance.now(), ctx, canvas);
+      activeGame.cameraAt = null;
+    };
+    activeGame.renderFrozen();
+    startInitialCountdown();
   }
 
   function tracePolygon(ctx, points) {
@@ -2529,7 +2574,7 @@
     }
     if (game.ui?.noclipDot && game.displayedNoclip !== game.noclip) {
       game.ui.noclipDot.dataset.active = game.noclip ? 'true' : 'false';
-      game.ui.noclipDot.setAttribute('aria-label', game.noclip ? '노클립 활성화' : '노클립 비활성화');
+      game.ui.noclipDot.setAttribute('aria-label', t(game.noclip ? 'noclipOn' : 'noclipOff'));
       game.displayedNoclip = game.noclip;
     }
 
@@ -2593,7 +2638,7 @@
     if (game.ui.best && game.displayedBest !== displayedBest) { game.ui.best.textContent = `${displayedBest}m`; game.displayedBest = displayedBest; }
     if (game.ui.noclipDot && game.displayedNoclip !== game.noclip) {
       game.ui.noclipDot.dataset.active = game.noclip ? 'true' : 'false';
-      game.ui.noclipDot.setAttribute('aria-label', game.noclip ? '노클립 활성화' : '노클립 비활성화');
+      game.ui.noclipDot.setAttribute('aria-label', t(game.noclip ? 'noclipOn' : 'noclipOff'));
       game.displayedNoclip = game.noclip;
     }
     game.fpsFrames++;
@@ -2700,9 +2745,9 @@
   }
 
   function renderOverlay(){
-    if(!game)return;const overlay=app.querySelector('#overlay');if(!overlay)return;overlay.hidden=Boolean(game.resumeCountdown)||(!game.paused&&!game.ended);if(overlay.hidden)return;
+    if(!game)return;const overlay=app.querySelector('#overlay');if(!overlay)return;overlay.hidden=Boolean(game.resumeCountdown||game.startCountdown)||(!game.paused&&!game.ended);if(overlay.hidden)return;
     const score=Math.floor(game.distance/10),modeBest=bestForMode(game.mode),best=game.noclipUsed?modeBest:Math.max(modeBest,score);
-    app.querySelector('#overlay-title').textContent=game.ended?'GAME OVER':'PAUSE';app.querySelector('#overlay-score').textContent=`${score}m`;app.querySelector('#overlay-best').textContent=`${best}m`;
+    app.querySelector('#overlay-title').textContent=t(game.ended?'gameOver':'pause');app.querySelector('#overlay-score').textContent=`${score}m`;app.querySelector('#overlay-best').textContent=`${best}m`;
     const coinReward = app.querySelector('#run-coin-reward');
     coinReward.hidden = !game.ended;
     if (game.ended) app.querySelector('#run-coin-count').textContent = `+${game.runCoins}`;
@@ -2716,8 +2761,8 @@
       confetti.innerHTML = deathBurst + fragments + recordBurst;
     } else confetti.innerHTML='';
     app.querySelector('#overlay-actions').innerHTML=game.ended
-      ?`${button('⌂　HOME','home')}${button('↻　RESTART','retry','overlay-restart')}`
-      :`${button('⌂　HOME','home')}${button('↻　RESTART','retry')}${button('▶　RESUME','resume','overlay-resume')}`;
+      ?`${button(`⌂　${t('home')}`,'home')}${button(`↻　${t('restart')}`,'retry','overlay-restart')}`
+      :`${button(`⌂　${t('home')}`,'home')}${button(`↻　${t('restart')}`,'retry')}${button(`▶　${t('resume')}`,'resume','overlay-resume')}`;
   }
   function recordBest() {
     if (!game || game.noclipUsed) return false;
@@ -2732,6 +2777,7 @@
   }
   function endGame() {
     if (!game || game.ended) return;
+    cancelStartCountdown();
     const endedGame = game;
     captureRunAchievements();
     endedGame.ended = true;
@@ -2754,6 +2800,44 @@
     endedGame.restartUnlockTimer = setTimeout(() => {
       if (game === endedGame) restartButton.disabled = false;
     }, Math.ceil(remaining));
+  }
+  function cancelStartCountdown() {
+    const countdown = game?.startCountdown;
+    if (!countdown) return;
+    clearTimeout(countdown.timer);
+    countdown.element.hidden = true;
+    game.startCountdown = null;
+  }
+  function startInitialCountdown() {
+    if (!game || game.ended || game.startCountdown) return;
+    const activeGame = game;
+    const countdown = { element: app.querySelector('#resume-countdown'), timer: null };
+    activeGame.startCountdown = countdown;
+    activeGame.paused = true;
+    countdown.element.setAttribute('data-kind', 'start');
+    countdown.element.hidden = false;
+    renderOverlay();
+    function showNumber(number) {
+      const digit = document.createElement('span');
+      digit.textContent = String(number);
+      countdown.element.replaceChildren(digit);
+      countdown.timer = setTimeout(() => {
+        if (game !== activeGame || game.startCountdown !== countdown) return;
+        if (number > 1) { showNumber(number - 1); return; }
+        const word = document.createElement('span');
+        word.className = 'countdown-start';
+        word.textContent = t('startNow');
+        countdown.element.replaceChildren(word);
+        activeGame.held = activeGame.pointerHeld || activeGame.heldKeys.size > 0;
+        activeGame.physicsHeld = activeGame.held;
+        activeGame.inputChanges.length = 0;
+        resumeGame();
+        countdown.timer = setTimeout(() => {
+          if (game === activeGame && game.startCountdown === countdown) cancelStartCountdown();
+        }, 600);
+      }, 1000);
+    }
+    showNumber(3);
   }
   function cancelResumeCountdown() {
     const countdown = game?.resumeCountdown;
@@ -2785,6 +2869,7 @@
     const activeGame = game;
     const countdown = { element: app.querySelector('#resume-countdown'), timer: null };
     game.resumeCountdown = countdown;
+    countdown.element.setAttribute('data-kind', 'resume');
     renderOverlay();
     countdown.element.hidden = false;
 
@@ -2805,6 +2890,17 @@
   }
   function pauseGame() {
     if (!game || game.ended) return;
+    if (game.startCountdown) {
+      const wasWaiting = game.paused;
+      cancelStartCountdown();
+      if (wasWaiting) {
+        game.held = game.pointerHeld || game.heldKeys.size > 0;
+        game.physicsHeld = game.held;
+        game.inputChanges.length = 0;
+        renderOverlay();
+        return;
+      }
+    }
     if (game.paused) {
       startResumeCountdown();
       return;
@@ -2818,6 +2914,7 @@
     if(!game)return;
     captureRunAchievements();
     if (achievementsDirty) persist();
+    cancelStartCountdown();
     cancelResumeCountdown();
     clearTimeout(game.restartUnlockTimer);
     recordBest(); cancelAnimationFrame(game.rafId); game.resizeObserver?.disconnect(); window.removeEventListener('resize',game.resize);
@@ -2831,7 +2928,9 @@
     if(key==='tab'){
       event.preventDefault();
       if (currentView === 'game' && game && !event.repeat) {
-        if (game.resumeCountdown) {
+        if (game.startCountdown && game.paused) {
+          pauseGame();
+        } else if (game.resumeCountdown) {
           cancelResumeCountdown();
           renderOverlay();
         } else if (game.ended || game.paused) showHome();
@@ -2845,6 +2944,11 @@
       return;
     }
     if(currentView!=='game'||!game)return;
+    if (game.startCountdown && game.paused) {
+      if (key === ' ' || save.controls.riseKeys.includes(key)) event.preventDefault();
+      if (save.controls.riseKeys.includes(key) && !consumedShortcuts.has(key)) game.heldKeys.add(key);
+      return;
+    }
     if(key==='r'&&!game.ended&&(game.paused||!save.controls.riseKeys.includes(key))){event.preventDefault();if(!event.repeat){consumedShortcuts.add(key);startGame();}return;}
     if(consumedShortcuts.has(key)){if(key===' ')event.preventDefault();return;}
     if(key===' '){
@@ -2865,7 +2969,7 @@
     if(save.controls.riseKeys.includes(key)){event.preventDefault();if(!game.heldKeys.has(key)){game.heldKeys.add(key);queueHeldState(true,event.timeStamp);registerGameClick();}}
   });
   document.addEventListener('keyup',event=>{const key=normalizeInputKey(event.key,event.code);consumedShortcuts.delete(key);if(!game)return;game.heldKeys.delete(key);queueHeldState(game.pointerHeld||game.heldKeys.size>0,event.timeStamp);});
-  document.addEventListener('pointerdown',event=>{if(currentView!=='game'||!game||game.paused||game.ended||event.target.closest('button'))return;if(!game.pointerHeld)registerGameClick();game.pointerHeld=true;queueHeldState(true,event.timeStamp);});
+  document.addEventListener('pointerdown',event=>{if(currentView!=='game'||!game||game.ended||event.target.closest('button'))return;if(game.paused){if(game.startCountdown)game.pointerHeld=true;return;}if(!game.pointerHeld)registerGameClick();game.pointerHeld=true;queueHeldState(true,event.timeStamp);});
   document.addEventListener('pointerup',event=>{if(game){game.pointerHeld=false;queueHeldState(game.heldKeys.size>0,event.timeStamp);}});
   window.addEventListener('blur',event=>{consumedShortcuts.clear();if(game){game.pointerHeld=false;game.heldKeys.clear();queueHeldState(false,event.timeStamp);}});
   app.addEventListener('pointerover',event=>{const target=event.target.closest('button');if(target&&!target.disabled&&!target.contains(event.relatedTarget))playSfx('ui-hover');});
@@ -2891,11 +2995,11 @@
       if(game){
         game.noclip=save.noclip;
         if(game.noclip&&!game.noclipUsed){invalidateRunAchievements();game.noclipUsed=true;save.coins=Math.max(0,save.coins-game.runCoins);game.runCoins=0;}
-        if(game.ui?.noclipDot){game.ui.noclipDot.dataset.active=game.noclip?'true':'false';game.ui.noclipDot.setAttribute('aria-label',game.noclip?'노클립 활성화':'노클립 비활성화');game.displayedNoclip=game.noclip;}
+        if(game.ui?.noclipDot){game.ui.noclipDot.dataset.active=game.noclip?'true':'false';game.ui.noclipDot.setAttribute('aria-label',t(game.noclip?'noclipOn':'noclipOff'));game.displayedNoclip=game.noclip;}
       }
       else if(currentView==='home'){
         const toggle=app.querySelector('.noclip-toggle');
-        if(toggle){toggle.classList.toggle('active',save.noclip);toggle.setAttribute('aria-pressed',String(save.noclip));toggle.innerHTML=`<span class="noclip-knob"></span><span>${save.noclip?'ON':'OFF'}</span>`;}
+        if(toggle){toggle.classList.toggle('active',save.noclip);toggle.setAttribute('aria-pressed',String(save.noclip));toggle.innerHTML=`<span class="noclip-knob"></span><span>${t(save.noclip?'on':'off')}</span>`;}
       }
       else showSettings();
       persist();
@@ -2903,7 +3007,7 @@
     if(action==='reset-settings'){save.controls=structuredClone(defaults.controls);save.restartDelay=defaults.restartDelay;save.resumeCountdown=defaults.resumeCountdown;save.musicVolume=defaults.musicVolume;save.sfxVolume=defaults.sfxVolume;save.fpsLimit=defaults.fpsLimit;save.showFps=defaults.showFps;save.showCps=defaults.showCps;save.showHitbox=defaults.showHitbox;save.decorations=defaults.decorations;persist();showSettings();}
     if(action==='add-control'){
       captureControlKey(target,key=>{
-        if(save.controls.riseKeys.includes(key)){target.textContent='이미 등록된 키';return false;}
+        if(save.controls.riseKeys.includes(key)){target.textContent=t('duplicateKey');return false;}
         save.controls.riseKeys.push(key);persist();showSettings();return true;
       });
     }
